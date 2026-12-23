@@ -124,6 +124,7 @@
     <span class="count" id="count"></span>
     <button type="button" class="ghost hidden" id="clear">แสดงทั้งหมด</button>
   </div>
+  <div class="more hidden" id="maybeBox"><button type="button" class="ghost" id="maybeBtn"></button></div>
   <div class="grid" id="grid"></div>
   <div class="more hidden" id="moreBox"><button type="button" class="ghost" id="more">ดูเพิ่ม</button></div>
   <div class="empty hidden" id="empty"></div>
@@ -155,6 +156,7 @@
     <div class="oval"></div>
     <div class="hint" id="camHint">ให้หน้าอยู่ในกรอบ ในที่สว่าง แล้วกดปุ่มถ่าย</div>
     <div class="note">กดถ่าย = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ไม่บันทึกรูป</div>
+    <div class="note" id="camPrep"></div>
     <div class="tools">
       <button type="button" class="ghost" id="camCancel">ยกเลิก</button>
       <button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button>
@@ -174,7 +176,26 @@ const SUPABASE_KEY = 'sb_publishable_Zm0KieRJCAJdS-a0F5qXfQ_LamMOsME'; // คี
 // face-api ชุดเดียวกับที่แอปใช้คำนวณใบหน้าในอัลบั้ม (ต้องตรงกัน ไม่งั้นเทียบหน้าไม่ได้)
 const FACE_CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
 const FACE_SRI = 'sha384-M5nePoB6/w/a9JhtegEibSLGiJy/+QMZZMfvcxjWVCQW/HPwrQ7i21V/Px/8AyVA';
-const PAGE = 60;
+// ใช้ WebAssembly คำนวณ: ได้ตัวเลขใบหน้าเท่ากันทุกเครื่อง (WebGL บน iPhone/มือถือหลายรุ่นใช้ทศนิยมครึ่งความละเอียด
+// ทำให้ตัวเลขเพี้ยนจนจับคู่ผิดคน และคอมไพล์ shader นานจนดูเหมือนค้าง)
+const WASM_CDN = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/';
+const MODEL_BYTES = 5616957 + 356840 + 6444032;   // ssd + landmark + recognition (.bin)
+const PAGE = 24;
+const SELFIE_EDGE = 640;
+const SHOTS = 3;              // ถ่ายต่อเนื่อง 3 เฟรม แล้วเฉลี่ยใบหน้า ลดผลจากแสง/เบลอ
+// เซิร์ฟเวอร์แบ่งผล: t=1 ตรงชัด · t=2 อาจเป็นคุณ (ซ่อนไว้ ให้ลูกค้ากดดูเอง)
+const MATCH_LIMIT = 0.42;     // ใช้เมื่อเซิร์ฟเวอร์ไม่ส่ง t มา
+function matchingPhotos(hits, photos) {
+  const byKey = new Map(photos.map(p => [p.k, p]));
+  const sure = [], maybe = [], seen = new Set();
+  for (const h of hits || []) {
+    if (!h || !Number.isFinite(h.d) || h.d < 0 || seen.has(h.k) || !byKey.has(h.k)) continue;
+    const tier = h.t === 1 || h.t === 2 ? h.t : (h.d <= MATCH_LIMIT ? 1 : 2);
+    seen.add(h.k);
+    (tier === 1 ? sure : maybe).push(byKey.get(h.k));
+  }
+  return { sure, maybe };
+}
 
 const $ = id => document.getElementById(id);
 const slug = new URLSearchParams(location.search).get('a') || '';
@@ -187,13 +208,17 @@ const download = d => 'https://drive.usercontent.google.com/download?id=' + enco
 function status(msg, bad) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('bad', !!bad); }
 
 async function rpc(fn, body) {
-  const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST', signal: controller.signal,
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
 }
 
 async function load() {
@@ -209,7 +234,7 @@ async function load() {
   $('selfieBox').classList.toggle('hidden', !album.face);
   $('faceNote').classList.toggle('hidden', !album.face);
   if (album.drive) { $('driveLink').href = album.drive; $('driveLine').classList.remove('hidden'); }
-  showAll();
+  if (!album.face) showAll();
   // ไม่ต้องกดอะไร: อยู่ในแอปแชต → ย้ายไปเบราว์เซอร์ / อยู่ในเบราว์เซอร์ → เปิดกล้อง ให้มือถือเด้งขออนุญาตทันที
   if (album.face) { if (ENV.app) escapeInApp(); else setTimeout(openCamera, 400); }
 }
@@ -220,12 +245,25 @@ function fail(msg) {
   $('empty').classList.remove('hidden');
 }
 
+// อย่าให้ผลรอบก่อนค้างอยู่ตอนถ่ายใหม่ หรือเมื่อรอบใหม่ล้มเหลว
+function resetScanResults() {
+  view = []; shown = 0; cur = -1;
+  if ($('lb').open) $('lb').close();
+  $('lbImg').removeAttribute('src');
+  $('dl').removeAttribute('href');
+  $('selfImg').removeAttribute('src');
+  $('grid').textContent = '';
+  $('count').textContent = '';
+  for (const id of ['bar', 'self', 'moreBox', 'maybeBox', 'empty']) $(id).classList.add('hidden');
+}
+
 function setView(list, label, filtered) {
   view = list; shown = 0;
   $('grid').textContent = '';
   $('bar').classList.remove('hidden');
   $('count').textContent = label;
-  $('clear').classList.toggle('hidden', !filtered);
+  // งานที่เปิดค้นหาด้วยใบหน้า ไม่มีปุ่มแสดงรูปทุกคน (ให้เห็นเฉพาะรูปของตัวเอง)
+  $('clear').classList.toggle('hidden', !filtered || !!(album && album.face));
   $('empty').classList.toggle('hidden', list.length > 0);
   if (!list.length) $('empty').textContent = filtered ? 'ไม่พบรูปที่ตรงกัน ลองถ่ายเซลฟี่ใหม่ให้เห็นหน้าชัด ๆ' : 'ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน';
   renderMore();
@@ -250,7 +288,7 @@ function renderMore() {
 }
 
 function showAll() {
-  $('self').classList.add('hidden');
+  resetScanResults();
   status('');
   setView(all, 'ทั้งหมด ' + all.length + ' รูป', false);
 }
@@ -264,30 +302,71 @@ function loadFaceApi() {
     s.onload = ok; s.onerror = () => bad(new Error('script'));
     document.head.appendChild(s);
   }).then(async () => {
-    try { await faceapi.tf.setBackend('webgl'); await faceapi.tf.ready(); }
-    catch (e) { await faceapi.tf.setBackend('cpu'); await faceapi.tf.ready(); }
+    const tf = faceapi.tf;
+    const use = async name => { try { if (await tf.setBackend(name)) { await tf.ready(); return true; } } catch (e) {} return false; };
+    try { tf.setWasmPaths(WASM_CDN); } catch (e) {}
+    if (!await use('wasm') && !await use('webgl')) await use('cpu');
+    trackModelFetch();
     const uri = FACE_CDN + 'model/';
     await Promise.all([
       faceapi.nets.ssdMobilenetv1.loadFromUri(uri),
       faceapi.nets.faceLandmark68Net.loadFromUri(uri),
       faceapi.nets.faceRecognitionNet.loadFromUri(uri),
     ]);
+    // อุ่นเครื่องหนึ่งรอบระหว่างลูกค้าจัดหน้า จะได้ไม่ช้าตอนกดถ่าย
+    const w = document.createElement('canvas'); w.width = w.height = 160;
+    await faceapi.detectAllFaces(w, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 1 }));
+    await faceapi.computeFaceDescriptor(w);
+    w.width = w.height = 0;
+    modelPct = 100; showPrep();
   });
   faceReady.catch(() => { faceReady = null; });
   return faceReady;
 }
 
-// ย่อภาพเซลฟี่ให้ด้านยาวไม่เกิน 960px และหมุนตาม EXIF (เบราว์เซอร์ทำให้ผ่าน createImageBitmap)
+// นับไบต์ที่โหลดโมเดลแล้ว เพื่อบอกเป็น % (ไม่ให้ลูกค้าคิดว่าค้าง)
+let modelGot = 0, modelPct = 0, fetchTracked = false;
+function trackModelFetch() {
+  if (fetchTracked || !window.ReadableStream) return;
+  fetchTracked = true;
+  const orig = window.fetch.bind(window);
+  window.fetch = async (u, o) => {
+    const r = await orig(u, o);
+    if (!/\/model\/[^?]*\.bin/.test(String((u && u.url) || u)) || !r.ok || !r.body) return r;
+    const rd = r.body.getReader();
+    const s = new ReadableStream({ async pull(ctl) {
+      const { done, value } = await rd.read();
+      if (done) { ctl.close(); return; }
+      modelGot += value.length;
+      modelPct = Math.min(99, Math.floor(modelGot * 100 / MODEL_BYTES));
+      showPrep();
+      ctl.enqueue(value);
+    } });
+    return new Response(s, { status: r.status, statusText: r.statusText, headers: r.headers });
+  };
+}
+let waitingModel = false;
+function showPrep() {
+  const t = modelPct >= 100 ? '' : 'กำลังเตรียมระบบจดจำใบหน้า ' + modelPct + '% (โหลดครั้งแรกครั้งเดียว)';
+  $('camPrep').textContent = t;
+  if (waitingModel) status(t || 'กำลังอ่านใบหน้าจากเซลฟี่…');
+}
+
+// ย่อภาพเซลฟี่ให้ด้านยาวไม่เกิน SELFIE_EDGE และหมุนตาม EXIF (เบราว์เซอร์ทำให้ผ่าน createImageBitmap)
 async function toCanvas(file) {
-  let bmp;
+  let bmp, url;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
   catch (e) {
-    bmp = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(file); });
+    url = URL.createObjectURL(file);
+    try {
+      bmp = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    } finally { URL.revokeObjectURL(url); }
   }
-  const w = bmp.width, h = bmp.height, s = Math.min(1, 960 / Math.max(w, h));
+  const w = bmp.width, h = bmp.height, s = Math.min(1, SELFIE_EDGE / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.round(w * s); c.height = Math.round(h * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  try { c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); }
+  finally { if (bmp.close) bmp.close(); }
   return c;
 }
 
@@ -331,6 +410,8 @@ async function camPerm() {
     return permStatus.state; } catch (e) { return ''; }
 }
 async function openCamera() {
+  if ($('selfieBtn').disabled || $('cam').open) return;
+  resetScanResults();
   status('');
   loadFaceApi().catch(() => {});   // โหลดระบบจดจำใบหน้าไปพร้อมกัน ระหว่างจัดหน้า
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return showPerm(ENV.app ? 'inapp' : 'nosupport');
@@ -435,45 +516,122 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && $('perm').open && (permMode === 'blocked' || permMode === 'inapp'))
     camPerm().then(s => { if (s === 'granted') requestCam(); });
 });
-function snap() {
+// ถ่ายต่อเนื่อง SHOTS เฟรม (ห่างกันราว 0.15 วิ) แล้วปิดกล้อง
+async function snap() {
   const v = $('camVideo');
-  if (!v.videoWidth) return;
-  const s = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
-  const c = document.createElement('canvas');
-  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  if (!v.videoWidth || $('camShot').disabled) return;
+  $('camShot').disabled = true;
+  const frames = [];
+  for (let i = 0; i < SHOTS; i++) {
+    if (i) await new Promise(r => setTimeout(r, 150));
+    if (!v.videoWidth) break;
+    const s = Math.min(1, SELFIE_EDGE / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    frames.push(c);
+  }
   closeCamera();
-  searchFace(c);
+  $('camShot').disabled = false;
+  if (frames.length) searchFace(frames);
 }
+
+// ให้กลับมาลองใหม่ได้เมื่อรอโมเดลนาน โดยไม่เริ่มโหลดโมเดลซ้ำซ้อน (รอได้นานขึ้นถ้ายังโหลดคืบหน้าอยู่)
+async function prepareScanner() {
+  let timer, last = -1;
+  try {
+    await Promise.race([loadFaceApi(), new Promise((_, reject) => {
+      const tick = () => {
+        if (modelPct === last) return reject(new Error('model-timeout'));
+        last = modelPct; timer = setTimeout(tick, 30000);
+      };
+      timer = setTimeout(tick, 30000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+const dist = (a, b) => { let s = 0; for (let i = 0; i < 128; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
+// หน้าหลักของภาพ: ใหญ่ที่สุด และต้องใหญ่กว่าหน้าถัดไปชัดเจน (คนข้างหลังที่ติดมาไม่นับ)
+function mainFace(faces, c) {
+  if (!faces.length) return { err: 'none' };
+  const fs = faces.slice().sort((x, y) => y.detection.box.area - x.detection.box.area);
+  const f = fs[0], box = f.detection.box;
+  if (fs[1] && fs[1].detection.box.area > box.area * 0.45) return { err: 'many' };
+  if (!(f.detection.score >= 0.7 && box.width >= 0.18 * Math.min(c.width, c.height)) ||
+      Math.abs((box.x + box.width / 2) / c.width - 0.5) > 0.3 ||
+      Math.abs((box.y + box.height / 2) / c.height - 0.5) > 0.34) return { err: 'small' };
+  if (f.descriptor.length !== 128 || !f.descriptor.every(Number.isFinite)) return { err: 'bad' };
+  return { f };
+}
+const FACE_ERR = {
+  none: 'ไม่เจอใบหน้าในรูป ลองถ่ายใหม่ให้เห็นหน้าชัด ๆ ในที่สว่าง',
+  many: 'มีหลายคนในรูป ถ่ายใหม่ให้เห็นหน้าคุณชัดคนเดียว',
+  small: 'ขยับเข้าใกล้กล้อง ให้หน้าอยู่กลางกรอบในที่สว่าง แล้วถ่ายใหม่',
+  bad: 'อ่านใบหน้าไม่ได้ กรุณาถ่ายใหม่',
+};
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function searchFace(src) {
   const btn = $('selfieBtn');
+  if (btn.disabled) return;
   btn.disabled = true;
-  $('search').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  resetScanResults();
+  let frames = [];
   try {
-    status('กำลังเตรียมระบบจดจำใบหน้า (ครั้งแรกโหลดราว 13 MB)…');
-    await loadFaceApi();
+    $('search').scrollIntoView({ block: 'start' });
+    waitingModel = true; showPrep();
+    await prepareScanner();
+    waitingModel = false;
     status('กำลังอ่านใบหน้าจากเซลฟี่…');
-    const c = src instanceof HTMLCanvasElement ? src : await toCanvas(src);
-    const faces = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 10 }))
-      .withFaceLandmarks().withFaceDescriptors();
-    if (!faces.length) { status('ไม่เจอใบหน้าในรูป ลองถ่ายใหม่ให้เห็นหน้าชัด ๆ ในที่สว่าง', true); return; }
-    const f = faces.reduce((a, b) => (a.detection.box.area > b.detection.box.area ? a : b));
-    const desc = Array.from(f.descriptor, v => Math.round(v * 1e5) / 1e5);
+    await nextFrame();
+    frames = Array.isArray(src) ? src : [src instanceof HTMLCanvasElement ? src : await toCanvas(src)];
+    const opt = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 3 });
+    const good = []; let firstErr = '', crop = null;
+    const t0 = performance.now();
+    for (let i = 0; i < frames.length; i++) {
+      const c = frames[i];
+      const r = mainFace(await faceapi.detectAllFaces(c, opt).withFaceLandmarks().withFaceDescriptors(), c);
+      if (r.f) { good.push(r.f.descriptor); if (!crop) crop = { c, b: r.f.detection.box }; }
+      else if (!firstErr) firstErr = r.err;
+      await nextFrame();
+      if (i === 0 && performance.now() - t0 > 2500) break;   // เครื่องช้ามาก ใช้เฟรมเดียวพอ
+    }
+    if (!good.length) { status(FACE_ERR[firstErr] || FACE_ERR.bad, true); return; }
+    // ตัดเฟรมที่หน้าเพี้ยน (เบลอ/หันหนี) แล้วเฉลี่ยที่เหลือ
+    const med = good.reduce((best, d) => {
+      const s = good.reduce((t, e) => t + dist(d, e), 0);
+      return s < best.s ? { d, s } : best;
+    }, { d: good[0], s: Infinity }).d;
+    const keep = good.filter(d => dist(d, med) <= 0.3);
+    const desc = Array.from({ length: 128 }, (_, i) => Math.round(keep.reduce((t, d) => t + d[i], 0) / keep.length * 1e5) / 1e5);
     // รูปเล็กของใบหน้าที่ใช้ค้นหา (อยู่ในเครื่องเท่านั้น)
-    const bx = f.detection.box, crop = document.createElement('canvas'); crop.width = crop.height = 104;
-    crop.getContext('2d').drawImage(c, bx.x, bx.y, bx.width, bx.height, 0, 0, 104, 104);
-    $('selfImg').src = crop.toDataURL('image/jpeg', 0.8);
+    const pc = document.createElement('canvas'); pc.width = pc.height = 104;
+    pc.getContext('2d').drawImage(crop.c, crop.b.x, crop.b.y, crop.b.width, crop.b.height, 0, 0, 104, 104);
+    const preview = pc.toDataURL('image/jpeg', 0.8);
+    pc.width = pc.height = 0;
     status('กำลังค้นหารูปของคุณ…');
     const hits = await rpc('album_face_search', { p_slug: slug, p_face: desc, p_limit: 200 });
-    const byKey = new Map(all.map(p => [p.k, p]));
-    const list = hits.map(h => byKey.get(h.k)).filter(Boolean);
+    const { sure, maybe } = matchingPhotos(hits, all);
+    $('selfImg').src = preview;
     $('self').classList.remove('hidden');
-    status(list.length ? '' : 'ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ในที่สว่าง ไม่ใส่แว่นดำ/หน้ากาก');
-    setView(list, 'พบ ' + list.length + ' รูปที่น่าจะเป็นคุณ', true);
+    status(sure.length ? '' : maybe.length ? 'ยังไม่พบรูปที่ตรงชัด ๆ ลองถ่ายเซลฟี่ใหม่ หรือกดดูรูปที่อาจเป็นคุณด้านล่าง'
+      : 'ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ในที่สว่าง ไม่ใส่แว่นดำ/หน้ากาก');
+    setView(sure, 'พบ ' + sure.length + ' รูปที่น่าจะเป็นคุณ', true);
+    if (maybe.length) {
+      $('maybeBtn').textContent = 'ดูรูปที่อาจเป็นคุณ (ไม่แน่ใจ) อีก ' + maybe.length + ' รูป';
+      $('maybeBtn').onclick = () => {
+        setView(sure.concat(maybe), 'พบ ' + sure.length + ' รูป + อาจเป็นคุณ ' + maybe.length + ' รูป', true);
+        $('maybeBox').classList.add('hidden'); status('');
+      };
+      $('maybeBox').classList.remove('hidden');
+    }
   } catch (e) {
-    status('ค้นหาด้วยใบหน้าไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
+    status(e?.message === 'model-timeout' || e?.name === 'AbortError'
+      ? 'รอนานเกินไป ตรวจสอบอินเทอร์เน็ตแล้วกดถ่ายใหม่'
+      : 'ค้นหาด้วยใบหน้าไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
   } finally {
+    waitingModel = false;
+    for (const c of frames) c.width = c.height = 0;
     btn.disabled = false;
     $('selfieFile').value = '';
   }
@@ -483,9 +641,11 @@ async function searchFace(src) {
 function openPhoto(i) {
   cur = i;
   const p = view[i];
+  if (!p) return;
   $('lbImg').src = thumb(p.d, 400);
   const big = new Image();
-  big.onload = () => { if (cur === i) $('lbImg').src = big.src; };
+  // การค้นหาคนละรอบอาจเปิดภาพลำดับเดียวกัน ต้องตรวจภาพด้วย
+  big.onload = () => { if ($('lb').open && cur === i && view[i] === p) $('lbImg').src = big.src; };
   big.src = large(p.d);
   $('lbName').textContent = (p.n || '') + '  (' + (i + 1) + '/' + view.length + ')';
   $('dl').href = download(p.d);
@@ -512,7 +672,8 @@ $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('close').onclick = () => $('lb').close();
 $('share').onclick = async () => {
-  const p = view[cur]; const url = download(p.d);
+  const p = view[cur]; if (!p) return;
+  const url = download(p.d);
   try { if (navigator.share) await navigator.share({ title: p.n || 'รูป', url }); else { await navigator.clipboard.writeText(url); $('share').textContent = 'คัดลอกลิงก์แล้ว'; setTimeout(() => { $('share').textContent = 'แชร์'; }, 1500); } } catch (e) {}
 };
 document.addEventListener('keydown', e => { if (!$('lb').open) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
