@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ค้นหารูปของคุณ · KPC Studio</title>
-<meta name="description" content="ค้นหารูปของคุณในงานด้วยเลขบิบหรือเซลฟี่ แล้วดาวน์โหลดได้ทันที">
+<meta name="description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ค้นหารูปของคุณ · KPC Studio">
-<meta property="og:description" content="ค้นหารูปในงานด้วยเลขบิบหรือเซลฟี่ แล้วดาวน์โหลดได้ทันที">
+<meta property="og:description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที">
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14101c">
@@ -49,8 +49,6 @@
   .ph { position: relative; aspect-ratio: 1; background: var(--card); border-radius: 8px; overflow: hidden;
     border: 0; padding: 0; cursor: pointer; }
   .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .ph .tag { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.65); color: #fff;
-    font-size: 12px; padding: 2px 7px; border-radius: 999px; }
   .more { display: flex; justify-content: center; margin: 16px 0; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
   .self { display: flex; align-items: center; gap: 10px; }
@@ -112,16 +110,10 @@
 </header>
 <main>
   <section class="search hidden" id="search">
-    <form class="row" id="bibForm" autocomplete="off">
-      <input type="search" id="bib" inputmode="numeric" placeholder="พิมพ์เลขบิบ เช่น 1234" aria-label="เลขบิบ">
-      <button type="submit">ค้นหา</button>
-    </form>
     <div class="selfie hidden" id="selfieBox">
       <div class="row">
         <button type="button" id="selfieBtn">📷 ถ่ายเซลฟี่ค้นหารูป</button>
-        <button type="button" class="ghost" id="pickBtn">🖼 เลือกรูป</button>
         <input type="file" id="selfieFile" accept="image/*" capture="user" class="hidden">
-        <input type="file" id="pickFile" accept="image/*" class="hidden">
       </div>
     </div>
     <div class="notice hidden" id="faceNote">ถ่ายเซลฟี่ = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ประมวลผลบนเครื่อง ไม่บันทึกรูป</div>
@@ -191,8 +183,6 @@ let album = null, all = [], view = [], shown = 0, cur = -1, faceReady = null;
 const thumb = (d, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(d) + '&sz=w' + w;
 const large = d => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(d) + '=w1800';
 const download = d => 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(d) + '&export=download';
-const normBib = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const bibKey = s => normBib(s).replace(/^([A-Z]?)0+(?=\d)/, '$1');
 
 function status(msg, bad) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('bad', !!bad); }
 
@@ -214,19 +204,14 @@ async function load() {
   all = album.photos || [];
   document.title = (album.title || 'อัลบั้ม') + ' · ค้นหารูปของคุณ';
   $('title').textContent = album.title || 'อัลบั้มรูป';
-  const anyBib = all.some(p => p.b && p.b.length);
-  $('sub').textContent = all.length + ' รูป · ' + (album.face
-    ? (anyBib ? 'ค้นหาด้วยเลขบิบหรือเซลฟี่' : 'ค้นหาด้วยเซลฟี่')
-    : (anyBib ? 'ค้นหาด้วยเลขบิบ' : 'แตะรูปเพื่อดูและดาวน์โหลด'));
-  $('search').classList.toggle('hidden', !anyBib && !album.face);
-  $('bibForm').classList.toggle('hidden', !anyBib);
+  $('sub').textContent = all.length + ' รูป · ' + (album.face ? 'ถ่ายเซลฟี่เพื่อค้นหารูปของคุณ' : 'แตะรูปเพื่อดูและดาวน์โหลด');
+  $('search').classList.toggle('hidden', !album.face);
   $('selfieBox').classList.toggle('hidden', !album.face);
   $('faceNote').classList.toggle('hidden', !album.face);
   if (album.drive) { $('driveLink').href = album.drive; $('driveLine').classList.remove('hidden'); }
-  const q = new URLSearchParams(location.search).get('bib');
-  if (q && anyBib) { $('bib').value = q; searchBib(q); } else showAll();
+  showAll();
   // ไม่ต้องกดอะไร: อยู่ในแอปแชต → ย้ายไปเบราว์เซอร์ / อยู่ในเบราว์เซอร์ → เปิดกล้อง ให้มือถือเด้งขออนุญาตทันที
-  if (album.face) { if (ENV.app) escapeInApp(); else if (!q) setTimeout(openCamera, 400); }
+  if (album.face) { if (ENV.app) escapeInApp(); else setTimeout(openCamera, 400); }
 }
 
 function fail(msg) {
@@ -242,7 +227,7 @@ function setView(list, label, filtered) {
   $('count').textContent = label;
   $('clear').classList.toggle('hidden', !filtered);
   $('empty').classList.toggle('hidden', list.length > 0);
-  if (!list.length) $('empty').textContent = filtered ? 'ไม่พบรูปที่ตรงกัน ลองเลขบิบอื่นหรือเซลฟี่ที่เห็นหน้าชัด ๆ' : 'ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน';
+  if (!list.length) $('empty').textContent = filtered ? 'ไม่พบรูปที่ตรงกัน ลองถ่ายเซลฟี่ใหม่ให้เห็นหน้าชัด ๆ' : 'ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน';
   renderMore();
 }
 
@@ -257,7 +242,6 @@ function renderMore() {
     img.loading = 'lazy'; img.decoding = 'async'; img.alt = p.n || 'รูป';
     img.src = thumb(p.d, 480);
     b.appendChild(img);
-    if (p.b && p.b.length) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = p.b.join(' · '); b.appendChild(t); }
     frag.appendChild(b);
   }
   shown = end;
@@ -269,15 +253,6 @@ function showAll() {
   $('self').classList.add('hidden');
   status('');
   setView(all, 'ทั้งหมด ' + all.length + ' รูป', false);
-}
-
-function searchBib(raw) {
-  const k = bibKey(raw);
-  if (!k) return showAll();
-  $('self').classList.add('hidden');
-  const list = all.filter(p => (p.b || []).some(b => bibKey(b) === k));
-  status('');
-  setView(list, 'เลขบิบ ' + normBib(raw) + ' · พบ ' + list.length + ' รูป', true);
 }
 
 // ---------- ค้นหาด้วยใบหน้า ----------
@@ -387,7 +362,6 @@ async function requestCam() {
 }
 function closePerm() { permToken++; permMode = ''; if ($('perm').open) $('perm').close(); }
 function nativeCam() { closePerm(); $('selfieFile').click(); }
-function pickPhoto() { closePerm(); $('pickFile').click(); }
 const iosOther = () => ENV.ios && ENV.app && ENV.app !== 'line';
 function openExternal() {
   if (ENV.app === 'line') { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); location.href = u.toString(); }
@@ -437,8 +411,8 @@ function showPerm(mode) {
       btns(B('copy', '🔗 คัดลอกลิงก์ไปเปิดเอง', 'ghost')) : '');
   else if (mode === 'busy') h = top('📵', 'กล้องกำลังถูกใช้โดยแอปอื่น', 'ปิดแอปกล้องหรือวิดีโอคอลที่เปิดอยู่ แล้วลองอีกครั้ง') +
     btns(B('go', 'ลองอีกครั้ง') + NATIVE + CLOSE);
-  else if (mode === 'nocam') h = top('📷', 'ไม่พบกล้องในเครื่องนี้', 'ใช้รูปเซลฟี่ที่มีอยู่ในเครื่องแทนได้') +
-    btns(B('pick', '🖼 เลือกรูปในเครื่อง') + CLOSE);
+  else if (mode === 'nocam') h = top('📷', 'ไม่พบกล้องในเครื่องนี้', 'ลองถ่ายด้วยแอปกล้องของมือถือแทน') +
+    btns(NATIVE + CLOSE);
   else h = top('🌐', 'เบราว์เซอร์นี้เปิดกล้องไม่ได้', 'เปิดหน้านี้ใน <b>' + brw + '</b> หรือใช้แอปกล้องของมือถือแทน') +
     btns((ENV.android ? B('ext', '🌐 เปิดใน Chrome') : '') + NATIVE + CLOSE);
   $('permBox').innerHTML = h;
@@ -451,7 +425,6 @@ $('permBox').addEventListener('click', e => {
   if (a === 'go') requestCam();
   else if (a === 'reload') location.reload();   // โหลดใหม่ → กล้องเปิดและขออนุญาตให้เองอีกครั้ง
   else if (a === 'native') nativeCam();
-  else if (a === 'pick') pickPhoto();
   else if (a === 'cancel') closePerm();
   else if (a === 'ext') openExternal();
   else if (a === 'copy') copyLink(b);
@@ -475,7 +448,7 @@ function snap() {
 
 async function searchFace(src) {
   const btn = $('selfieBtn');
-  btn.disabled = true; $('pickBtn').disabled = true;
+  btn.disabled = true;
   $('search').scrollIntoView({ block: 'start', behavior: 'smooth' });
   try {
     status('กำลังเตรียมระบบจดจำใบหน้า (ครั้งแรกโหลดราว 13 MB)…');
@@ -496,13 +469,13 @@ async function searchFace(src) {
     const byKey = new Map(all.map(p => [p.k, p]));
     const list = hits.map(h => byKey.get(h.k)).filter(Boolean);
     $('self').classList.remove('hidden');
-    status(list.length ? '' : 'ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ไม่ใส่แว่นดำ/หน้ากาก หรือค้นหาด้วยเลขบิบ');
+    status(list.length ? '' : 'ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ในที่สว่าง ไม่ใส่แว่นดำ/หน้ากาก');
     setView(list, 'พบ ' + list.length + ' รูปที่น่าจะเป็นคุณ', true);
   } catch (e) {
     status('ค้นหาด้วยใบหน้าไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
   } finally {
-    btn.disabled = $('pickBtn').disabled = false;
-    $('selfieFile').value = ''; $('pickFile').value = '';
+    btn.disabled = false;
+    $('selfieFile').value = '';
   }
 }
 
@@ -514,7 +487,7 @@ function openPhoto(i) {
   const big = new Image();
   big.onload = () => { if (cur === i) $('lbImg').src = big.src; };
   big.src = large(p.d);
-  $('lbName').textContent = (p.n || '') + (p.b && p.b.length ? ' · บิบ ' + p.b.join(', ') : '') + '  (' + (i + 1) + '/' + view.length + ')';
+  $('lbName').textContent = (p.n || '') + '  (' + (i + 1) + '/' + view.length + ')';
   $('dl').href = download(p.d);
   $('prev').classList.toggle('hidden', i <= 0);
   $('next').classList.toggle('hidden', i >= view.length - 1);
@@ -524,12 +497,9 @@ function step(d) { const n = cur + d; if (n >= 0 && n < view.length) { if (n >= 
 
 $('grid').addEventListener('click', e => { const b = e.target.closest('.ph'); if (b) openPhoto(+b.dataset.i); });
 $('more').onclick = renderMore;
-$('clear').onclick = () => { $('bib').value = ''; showAll(); };
-$('bibForm').onsubmit = e => { e.preventDefault(); $('bib').blur(); searchBib($('bib').value); };
+$('clear').onclick = () => showAll();
 $('selfieBtn').onclick = () => openCamera();
-$('pickBtn').onclick = () => { loadFaceApi().catch(() => {}); $('pickFile').click(); };
 $('selfieFile').onchange = () => { const f = $('selfieFile').files[0]; if (f) searchFace(f); };
-$('pickFile').onchange = () => { const f = $('pickFile').files[0]; if (f) searchFace(f); };
 $('camShot').onclick = snap;
 $('camCancel').onclick = closeCamera;
 $('camFlip').onclick = async () => {
