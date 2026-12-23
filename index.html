@@ -623,6 +623,7 @@ async function load() {
   byKey = new Map(all.map(p => [p.k, p]));
   header();
   if (SALE) setupSale();
+  watchPreviews();
   refreshOrders();
   $('search').classList.toggle('hidden', !album.face);
   $('selfieBox').classList.toggle('hidden', !album.face);
@@ -631,6 +632,22 @@ async function load() {
   if (!album.face) showAll();
   // ไม่ต้องกดอะไร: อยู่ในแอปแชต → ย้ายไปเบราว์เซอร์ / อยู่ในเบราว์เซอร์ → เปิดกล้อง ให้มือถือเด้งขออนุญาตทันที
   if (album.face) { if (ENV.app) escapeInApp(); else setTimeout(openCamera, 400); }
+}
+
+// โหมดขาย: รูปตัวอย่างที่แอปช่างภาพยังทำไม่เสร็จ → ดึงรายการใหม่ทุก 30 วินาที แล้ววาดรูปที่เสร็จแทน "กำลังเตรียมภาพตัวอย่าง"
+let pvTimer = 0;
+function watchPreviews() {
+  clearTimeout(pvTimer);
+  if (!SALE || !all.some(p => !p.d && !p.p)) return;
+  pvTimer = setTimeout(async () => {
+    try {
+      const a = await rpc('album_public', { p_slug: slug });
+      let changed = false;
+      for (const x of (a && a.photos) || []) { const p = byKey.get(x.k); if (p && !p.p && x.p) { p.p = x.p; changed = true; } }
+      if (changed) redrawGrid();
+    } catch (e) {}
+    watchPreviews();
+  }, document.hidden ? 60000 : 30000);
 }
 
 function header() {
