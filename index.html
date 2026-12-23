@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ค้นหารูปของคุณ · KPC Studio</title>
-<meta name="description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที">
+<meta name="description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที · Take a selfie to find your event photos">
 <meta property="og:type" content="website">
-<meta property="og:title" content="ค้นหารูปของคุณ · KPC Studio">
-<meta property="og:description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที">
+<meta property="og:title" content="ค้นหารูปของคุณ · Find your photos · KPC Studio">
+<meta property="og:description" content="ถ่ายเซลฟี่เพื่อค้นหารูปของคุณในงาน แล้วดาวน์โหลดได้ทันที · Take a selfie to find your event photos">
 <meta name="twitter:card" content="summary">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14101c">
@@ -19,9 +19,13 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Sukhumvit Set", sans-serif; }
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Sukhumvit Set", "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Noto Sans JP", sans-serif; }
   a { color: inherit; }
-  header { padding: 22px 16px 8px; text-align: center; }
+  header { position: relative; padding: 22px 16px 8px; text-align: center; }
+  select.lang { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 3; font: inherit; font-size: 13px;
+    padding: 5px 8px; border-radius: 10px; background: var(--card); color: var(--text); border: 1px solid var(--line); max-width: 42vw; }
+  #perm select.lang { position: fixed; }
+  .cam select.lang { top: calc(76px + env(safe-area-inset-top)); right: 12px; background: rgba(0,0,0,.55); border-color: rgba(255,255,255,.35); color: #fff; }
   .brand { color: var(--accent); letter-spacing: .3em; font-size: 12px; font-weight: 700; }
   h1 { margin: 6px 0 2px; font-size: 24px; line-height: 1.25; }
   .sub { color: var(--muted); font-size: 14px; }
@@ -144,6 +148,7 @@
 </head>
 <body>
 <header>
+  <select class="lang" id="langTop"></select>
   <div class="brand">KPC STUDIO</div>
   <h1 id="title">ค้นหารูปของคุณ</h1>
   <div class="sub" id="sub">กำลังโหลดอัลบั้ม…</div>
@@ -154,42 +159,42 @@
   <section class="search hidden" id="search">
     <div class="selfie hidden" id="selfieBox">
       <div class="row">
-        <button type="button" id="selfieBtn">📷 ถ่ายเซลฟี่ค้นหารูป</button>
+        <button type="button" id="selfieBtn" data-tx="selfie_btn">📷 ถ่ายเซลฟี่ค้นหารูป</button>
         <input type="file" id="selfieFile" accept="image/*" capture="user" class="hidden">
       </div>
     </div>
-    <div class="notice hidden" id="faceNote">ถ่ายเซลฟี่ = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ประมวลผลบนเครื่อง ไม่บันทึกรูป</div>
+    <div class="notice hidden" id="faceNote" data-tx="face_note">ถ่ายเซลฟี่ = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ประมวลผลบนเครื่อง ไม่บันทึกรูป</div>
     <div class="status" id="status"></div>
   </section>
   <div class="bar hidden" id="bar">
-    <div class="self hidden" id="self"><img id="selfImg" alt="เซลฟี่ที่ใช้ค้นหา"></div>
+    <div class="self hidden" id="self"><img id="selfImg" alt="เซลฟี่ที่ใช้ค้นหา" data-i-alt="selfie_alt"></div>
     <span class="count" id="count"></span>
-    <button type="button" class="ghost hidden" id="addAll">🛒 ใส่ตะกร้าทั้งหมด</button>
-    <button type="button" class="ghost hidden" id="clear">แสดงทั้งหมด</button>
+    <button type="button" class="ghost hidden" id="addAll" data-tx="add_all">🛒 ใส่ตะกร้าทั้งหมด</button>
+    <button type="button" class="ghost hidden" id="clear" data-tx="show_all">แสดงทั้งหมด</button>
   </div>
   <div class="more hidden" id="maybeBox"><button type="button" class="ghost" id="maybeBtn"></button></div>
   <div class="grid" id="grid"></div>
-  <div class="more hidden" id="moreBox"><button type="button" class="ghost" id="more">ดูเพิ่ม</button></div>
+  <div class="more hidden" id="moreBox"><button type="button" class="ghost" id="more" data-tx="more">ดูเพิ่ม</button></div>
   <div class="empty hidden" id="empty"></div>
 </main>
 <footer>
-  <div id="driveLine" class="hidden"><a id="driveLink" target="_blank" rel="noopener">เปิดโฟลเดอร์ Google Drive ของงานนี้</a></div>
-  <div>ข้อมูลค้นหาของอัลบั้มนี้ถูกลบอัตโนมัติภายใน 90 วัน · ถ่ายและส่งรูปด้วย KPC Studio</div>
+  <div id="driveLine" class="hidden"><a id="driveLink" target="_blank" rel="noopener" data-tx="drive_link">เปิดโฟลเดอร์ Google Drive ของงานนี้</a></div>
+  <div data-tx="footer">ข้อมูลค้นหาของอัลบั้มนี้ถูกลบอัตโนมัติภายใน 90 วัน · ถ่ายและส่งรูปด้วย KPC Studio</div>
 </footer>
 
 <dialog id="lb">
   <div class="lb">
     <div class="img">
       <img id="lbImg" alt="">
-      <button class="nav prev" id="prev" aria-label="รูปก่อนหน้า">‹</button>
-      <button class="nav next" id="next" aria-label="รูปถัดไป">›</button>
+      <button class="nav prev" id="prev" aria-label="รูปก่อนหน้า" data-i-aria="prev">‹</button>
+      <button class="nav next" id="next" aria-label="รูปถัดไป" data-i-aria="next">›</button>
     </div>
     <div class="tools">
       <div class="name" id="lbName"></div>
-      <a class="btn" id="dl" target="_blank" rel="noopener">⬇ ดาวน์โหลด</a>
-      <button type="button" class="ghost" id="share">แชร์</button>
+      <a class="btn" id="dl" target="_blank" rel="noopener" data-tx="download">⬇ ดาวน์โหลด</a>
+      <button type="button" class="ghost" id="share" data-tx="share">แชร์</button>
       <button type="button" class="hidden" id="lbCart"></button>
-      <button type="button" class="ghost" id="close">ปิด</button>
+      <button type="button" class="ghost" id="close" data-tx="close">ปิด</button>
     </div>
   </div>
 </dialog>
@@ -199,42 +204,44 @@
     <video id="camVideo" playsinline muted autoplay></video>
     <div class="oval"></div>
     <div class="hint" id="camHint">ให้หน้าอยู่ในกรอบ ในที่สว่าง แล้วกดปุ่มถ่าย</div>
-    <div class="note">กดถ่าย = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ไม่บันทึกรูป</div>
+    <select class="lang" id="langCam"></select>
+    <div class="note" data-tx="cam_note">กดถ่าย = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ไม่บันทึกรูป</div>
     <div class="note" id="camPrep"></div>
     <div class="tools">
-      <button type="button" class="ghost" id="camCancel">ยกเลิก</button>
-      <button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button>
-      <button type="button" class="ghost" id="camFlip">สลับกล้อง</button>
+      <button type="button" class="ghost" id="camCancel" data-tx="cancel">ยกเลิก</button>
+      <button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป" data-i-aria="shot"></button>
+      <button type="button" class="ghost" id="camFlip" data-tx="flip">สลับกล้อง</button>
     </div>
   </div>
 </dialog>
 
 <dialog id="perm" class="sheet" aria-labelledby="permTitle">
+  <select class="lang" id="langPerm"></select>
   <div class="perm" id="permBox"></div>
 </dialog>
 
 <div class="cartbar hidden" id="cartBar">
   <div class="sum" id="cartSum"></div>
-  <button type="button" id="cartGo">ชำระเงิน ›</button>
+  <button type="button" id="cartGo" data-tx="pay">ชำระเงิน ›</button>
 </div>
 
 <dialog id="co" class="sheet" aria-labelledby="coTitle">
   <div class="co">
-    <div class="head"><h2 id="coTitle">🛒 ตะกร้าของคุณ</h2><button type="button" class="ghost" id="coClose">ปิด</button></div>
+    <div class="head"><h2 id="coTitle" data-tx="cart_title">🛒 ตะกร้าของคุณ</h2><button type="button" class="ghost" id="coClose" data-tx="close">ปิด</button></div>
     <div class="items" id="coItems"></div>
     <div class="total"><div id="coCount" class="notice"></div><div class="amt" id="coAmt"></div><div class="notice" id="coRule"></div></div>
     <div id="coPay"></div>
-    <label>ชื่อ-นามสกุล<input type="text" id="coName" maxlength="80" autocomplete="name"></label>
-    <label>เบอร์โทร / LINE ID (ไว้ติดต่อกลับ)<input type="tel" id="coContact" maxlength="80" autocomplete="tel"></label>
+    <label><span data-tx="f_name">ชื่อ-นามสกุล</span><input type="text" id="coName" maxlength="80" autocomplete="name"></label>
+    <label><span data-tx="f_contact">เบอร์โทร / LINE ID (ไว้ติดต่อกลับ)</span><input type="tel" id="coContact" maxlength="80" autocomplete="tel"></label>
     <div class="slip">
       <button type="button" class="ghost" id="coSlipBtn">📎 เลือกรูปสลิปโอนเงิน</button>
-      <img id="coSlipImg" class="hidden" alt="สลิป">
+      <img id="coSlipImg" class="hidden" alt="สลิป" data-i-alt="slip_alt">
       <input type="file" id="coSlip" accept="image/*" class="hidden">
     </div>
     <div class="notice" id="coSlipInfo">ระบบอ่านเฉพาะเลขอ้างอิงจาก QR บนสลิปในเครื่องของคุณ รูปสลิปไม่ถูกส่งขึ้นระบบ</div>
-    <label id="coManualBox" class="hidden">อ่าน QR บนสลิปไม่ได้: พิมพ์เวลาโอน · ธนาคาร · เลขท้ายบัญชีผู้โอน 4 หลัก<input type="text" id="coManual" maxlength="160" placeholder="เช่น 14:05 กสิกร xxx-1234"></label>
+    <label id="coManualBox" class="hidden"><span data-tx="manual_label">อ่าน QR บนสลิปไม่ได้: พิมพ์เวลาโอน · ธนาคาร · เลขท้ายบัญชีผู้โอน 4 หลัก</span><input type="text" id="coManual" maxlength="160" placeholder="เช่น 14:05 กสิกร xxx-1234" data-i-ph="manual_ph"></label>
     <div class="status" id="coStatus"></div>
-    <button type="button" class="big" id="coSend">ส่งคำสั่งซื้อ</button>
+    <button type="button" class="big" id="coSend" data-tx="send">ส่งคำสั่งซื้อ</button>
   </div>
 </dialog>
 
@@ -267,21 +274,330 @@ function matchingPhotos(hits, photos) {
 }
 
 const $ = id => document.getElementById(id);
+// ---------- ภาษา: ไทย · English · 中文 · Русский · 日本語 ----------
+const LANGS = ['th', 'en', 'zh', 'ru', 'ja'];
+const LANG_NAME = ['ไทย', 'English', '中文', 'Русский', '日本語'];
+const LANG_TAG = ['th', 'en', 'zh-CN', 'ru', 'ja'];
+const NUM_LOCALE = ['th-TH', 'en-US', 'zh-CN', 'ru-RU', 'ja-JP'];
+const L = {
+  title_default: ['ค้นหารูปของคุณ', 'Find your photos', '查找您的照片', 'Найдите свои фото', 'あなたの写真を探す'],
+  loading: ['กำลังโหลดอัลบั้ม…', 'Loading album…', '正在加载相册…', 'Загрузка альбома…', 'アルバムを読み込み中…'],
+  lang: ['ภาษา', 'Language', '语言', 'Язык', '言語'],
+  selfie_btn: ['📷 ถ่ายเซลฟี่ค้นหารูป', '📷 Take a selfie to find your photos', '📷 自拍查找照片', '📷 Сделать селфи и найти фото', '📷 自撮りで写真を探す'],
+  face_note: ['ถ่ายเซลฟี่ = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ประมวลผลบนเครื่อง ไม่บันทึกรูป',
+    'Taking a selfie = you agree to use your face to search this event’s photos · Processed on your device, the photo is not saved',
+    '自拍即表示您同意使用面部查找本活动的照片 · 在您的设备上处理，不保存照片',
+    'Делая селфи, вы соглашаетесь на поиск фото этого события по лицу · Обработка на вашем устройстве, фото не сохраняется',
+    '自撮りすると、顔でこのイベントの写真を検索することに同意したものとします · 端末内で処理し、写真は保存されません'],
+  selfie_alt: ['เซลฟี่ที่ใช้ค้นหา', 'Selfie used for search', '用于搜索的自拍', 'Селфи для поиска', '検索に使った自撮り'],
+  add_all: ['🛒 ใส่ตะกร้าทั้งหมด', '🛒 Add all to cart', '🛒 全部加入购物车', '🛒 Добавить все в корзину', '🛒 すべてカートに入れる'],
+  show_all: ['แสดงทั้งหมด', 'Show all', '显示全部', 'Показать все', 'すべて表示'],
+  more: ['ดูเพิ่ม', 'Show more', '查看更多', 'Показать ещё', 'もっと見る'],
+  drive_link: ['เปิดโฟลเดอร์ Google Drive ของงานนี้', 'Open this event’s Google Drive folder', '打开本活动的 Google Drive 文件夹',
+    'Открыть папку Google Drive этого события', 'このイベントの Google ドライブ フォルダを開く'],
+  footer: ['ข้อมูลค้นหาของอัลบั้มนี้ถูกลบอัตโนมัติภายใน 90 วัน · ถ่ายและส่งรูปด้วย KPC Studio',
+    'Search data for this album is deleted automatically within 90 days · Photos shot and delivered with KPC Studio',
+    '本相册的搜索数据将在 90 天内自动删除 · 照片由 KPC Studio 拍摄并发送',
+    'Данные поиска этого альбома автоматически удаляются в течение 90 дней · Снято и отправлено с KPC Studio',
+    'このアルバムの検索データは 90 日以内に自動で削除されます · 撮影・配信 KPC Studio'],
+  prev: ['รูปก่อนหน้า', 'Previous photo', '上一张', 'Предыдущее фото', '前の写真'],
+  next: ['รูปถัดไป', 'Next photo', '下一张', 'Следующее фото', '次の写真'],
+  download: ['⬇ ดาวน์โหลด', '⬇ Download', '⬇ 下载', '⬇ Скачать', '⬇ ダウンロード'],
+  share: ['แชร์', 'Share', '分享', 'Поделиться', '共有'],
+  close: ['ปิด', 'Close', '关闭', 'Закрыть', '閉じる'],
+  cam_note: ['กดถ่าย = ยินยอมให้ใช้ใบหน้าค้นหารูปในงานนี้ · ไม่บันทึกรูป',
+    'Pressing the shutter = you agree to use your face to search this event’s photos · The photo is not saved',
+    '按下拍摄即表示您同意使用面部查找本活动的照片 · 不保存照片',
+    'Нажимая кнопку, вы соглашаетесь на поиск фото по лицу · Фото не сохраняется',
+    '撮影すると、顔でこのイベントの写真を検索することに同意したものとします · 写真は保存されません'],
+  cancel: ['ยกเลิก', 'Cancel', '取消', 'Отмена', 'キャンセル'],
+  shot: ['ถ่ายรูป', 'Take photo', '拍照', 'Сделать снимок', '撮影'],
+  flip: ['สลับกล้อง', 'Switch camera', '切换摄像头', 'Сменить камеру', 'カメラ切替'],
+  pay: ['ชำระเงิน ›', 'Checkout ›', '去付款 ›', 'Оплатить ›', 'お支払い ›'],
+  cart_title: ['🛒 ตะกร้าของคุณ', '🛒 Your cart', '🛒 您的购物车', '🛒 Ваша корзина', '🛒 カート'],
+  f_name: ['ชื่อ-นามสกุล', 'Full name', '姓名', 'Имя и фамилия', 'お名前'],
+  f_contact: ['เบอร์โทร / LINE ID (ไว้ติดต่อกลับ)', 'Phone / LINE ID (so we can contact you)', '电话 / LINE ID（便于联系您）',
+    'Телефон / LINE ID (для связи)', '電話番号 / LINE ID（ご連絡用）'],
+  slip_pick: ['📎 เลือกรูปสลิปโอนเงิน', '📎 Choose your transfer slip image', '📎 选择转账凭证图片', '📎 Выбрать фото чека перевода', '📎 振込明細の画像を選ぶ'],
+  slip_alt: ['สลิป', 'Slip', '凭证', 'Чек', '明細'],
+  slip_info: ['ระบบอ่านเฉพาะเลขอ้างอิงจาก QR บนสลิปในเครื่องของคุณ รูปสลิปไม่ถูกส่งขึ้นระบบ',
+    'Only the reference number is read from the slip’s QR, on your device. The slip image is not uploaded.',
+    '系统仅在您的设备上读取凭证二维码中的参考号，凭证图片不会上传。',
+    'Из QR на чеке считывается только номер операции, прямо на вашем устройстве. Фото чека не загружается.',
+    '明細の QR から照会番号だけを端末内で読み取ります。明細画像はアップロードされません。'],
+  manual_label: ['อ่าน QR บนสลิปไม่ได้: พิมพ์เวลาโอน · ธนาคาร · เลขท้ายบัญชีผู้โอน 4 หลัก',
+    'Can’t read the slip QR: type the transfer time · bank · last 4 digits of your account',
+    '无法读取凭证二维码：请输入转账时间 · 银行 · 转出账号后 4 位',
+    'QR на чеке не читается: укажите время перевода · банк · последние 4 цифры счёта',
+    '明細の QR を読み取れません：振込時刻・銀行・振込元口座の下4桁を入力してください'],
+  manual_ph: ['เช่น 14:05 กสิกร xxx-1234', 'e.g. 14:05 KBank xxx-1234', '例如 14:05 KBank xxx-1234', 'напр. 14:05 KBank xxx-1234', '例: 14:05 KBank xxx-1234'],
+  send: ['ส่งคำสั่งซื้อ', 'Place order', '提交订单', 'Отправить заказ', '注文を送信'],
+  bad_link: ['ลิงก์ไม่ถูกต้อง — สแกน QR ของงานอีกครั้ง', 'Invalid link — scan the event QR code again', '链接无效 — 请重新扫描活动二维码',
+    'Неверная ссылка — отсканируйте QR-код события ещё раз', 'リンクが正しくありません — イベントの QR コードをもう一度読み取ってください'],
+  load_fail: ['โหลดอัลบั้มไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้านี้', 'Couldn’t load the album — check your internet and refresh this page',
+    '相册加载失败 — 请检查网络后刷新本页', 'Не удалось загрузить альбом — проверьте интернет и обновите страницу',
+    'アルバムを読み込めませんでした — 接続を確認してページを再読み込みしてください'],
+  not_found: ['ไม่พบอัลบั้มนี้ หรืออัลบั้มหมดอายุแล้ว', 'Album not found, or it has expired', '未找到该相册，或相册已过期',
+    'Альбом не найден или срок его действия истёк', 'アルバムが見つからないか、有効期限が切れています'],
+  album: ['อัลบั้มรูป', 'Photo album', '相册', 'Фотоальбом', 'フォトアルバム'],
+  n_photos: ['{n} รูป', '{n} photos', '{n} 张照片', 'Фото: {n}', '{n} 枚'],
+  sub_face: ['ถ่ายเซลฟี่เพื่อค้นหารูปของคุณ', 'take a selfie to find your photos', '自拍即可查找您的照片', 'сделайте селфи, чтобы найти свои фото', '自撮りであなたの写真を探せます'],
+  sub_sale: ['แตะ ＋ ที่รูปเพื่อใส่ตะกร้า', 'tap ＋ on a photo to add it to your cart', '点击照片上的 ＋ 加入购物车', 'нажмите ＋ на фото, чтобы добавить в корзину', '写真の ＋ をタップしてカートに追加'],
+  sub_view: ['แตะรูปเพื่อดูและดาวน์โหลด', 'tap a photo to view and download', '点击照片查看和下载', 'нажмите на фото, чтобы открыть и скачать', '写真をタップして表示・ダウンロード'],
+  empty_match: ['ไม่พบรูปที่ตรงกัน ลองถ่ายเซลฟี่ใหม่ให้เห็นหน้าชัด ๆ', 'No matching photos. Try another selfie with your face clearly visible',
+    '未找到匹配的照片。请重新自拍，让脸部清晰可见', 'Совпадений нет. Сделайте новое селфи, чтобы лицо было хорошо видно',
+    '一致する写真がありません。顔がはっきり写るように撮り直してください'],
+  empty_album: ['ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน', 'No photos in this album yet. New photos appear during the event',
+    '相册中还没有照片，活动期间会陆续上传', 'В альбоме пока нет фото. Новые появятся во время события', 'まだ写真がありません。イベント中に新しい写真が追加されます'],
+  photo: ['รูป', 'Photo', '照片', 'Фото', '写真'],
+  bought: ['✓ ซื้อแล้ว', '✓ Purchased', '✓ 已购买', '✓ Куплено', '✓ 購入済み'],
+  add_cart_aria: ['ใส่ตะกร้า', 'Add to cart', '加入购物车', 'В корзину', 'カートに追加'],
+  all_n: ['ทั้งหมด {n} รูป', 'All {n} photos', '全部 {n} 张', 'Всего фото: {n}', '全 {n} 枚'],
+  prep: ['กำลังเตรียมระบบจดจำใบหน้า {p}% (โหลดครั้งแรกครั้งเดียว)', 'Preparing face recognition {p}% (one-time download)',
+    '正在准备人脸识别 {p}%（仅首次需下载）', 'Подготовка распознавания лиц {p}% (загрузка только в первый раз)', '顔認識を準備中 {p}%（初回のみダウンロード）'],
+  reading: ['กำลังอ่านใบหน้าจากเซลฟี่…', 'Reading your face from the selfie…', '正在从自拍中识别面部…', 'Распознаём лицо на селфи…', '自撮りから顔を読み取り中…'],
+  browser: ['เบราว์เซอร์', 'your browser', '浏览器', 'браузер', 'ブラウザ'],
+  app_link: ['แอปที่เปิดลิงก์นี้', 'The app that opened this link', '打开此链接的应用', 'Приложение, открывшее ссылку', 'このリンクを開いたアプリ'],
+  this_app: ['แอปนี้', 'This app', '此应用', 'Это приложение', 'このアプリ'],
+  hint_ask: ['กด “อนุญาต” ที่หน้าต่างที่เด้งขึ้นมา เพื่อเปิดกล้อง', 'Tap “Allow” in the pop-up to turn on the camera', '在弹出的窗口中点击“允许”以打开摄像头',
+    'Нажмите «Разрешить» во всплывающем окне, чтобы включить камеру', '表示されたウィンドウで「許可」をタップしてカメラをオンにしてください'],
+  hint_go: ['ให้หน้าอยู่ในกรอบ ในที่สว่าง แล้วกดปุ่มถ่าย', 'Keep your face in the frame, in good light, then press the shutter',
+    '请将脸部置于框内，在光线充足处按下拍摄键', 'Держите лицо в рамке при хорошем освещении и нажмите кнопку', '明るい場所で顔を枠に合わせて、撮影ボタンを押してください'],
+  copied: ['✅ คัดลอกแล้ว — ไปวางในช่องลิงก์ของ Safari', '✅ Copied — paste it into Safari’s address bar', '✅ 已复制 — 请粘贴到 Safari 的地址栏',
+    '✅ Скопировано — вставьте в адресную строку Safari', '✅ コピーしました — Safari のアドレスバーに貼り付けてください'],
+  copy_prompt: ['คัดลอกลิงก์นี้ไปเปิดใน Safari', 'Copy this link and open it in Safari', '复制此链接并在 Safari 中打开', 'Скопируйте ссылку и откройте в Safari',
+    'このリンクをコピーして Safari で開いてください'],
+  st_last: ['กลับมากด <b>ลองอีกครั้ง</b>', 'Come back and tap <b>Try again</b>', '返回本页点击<b>重试</b>', 'Вернитесь и нажмите <b>Попробовать снова</b>', '戻って<b>もう一度試す</b>をタップ'],
+  st_ios_s1: ['แตะ <span class="k">aA</span> ข้างช่องลิงก์ → <b>การตั้งค่าเว็บไซต์</b>', 'Tap <span class="k">aA</span> next to the address bar → <b>Website Settings</b>',
+    '点击地址栏旁的 <span class="k">aA</span> → <b>网站设置</b>', 'Нажмите <span class="k">aA</span> рядом с адресной строкой → <b>Настройки веб-сайта</b>',
+    'アドレスバー横の <span class="k">aA</span> をタップ → <b>Webサイトの設定</b>'],
+  st_cam_allow: ['แตะ <b>กล้อง</b> → เลือก <b>อนุญาต</b>', 'Tap <b>Camera</b> → choose <b>Allow</b>', '点击<b>相机</b> → 选择<b>允许</b>',
+    'Нажмите <b>Камера</b> → выберите <b>Разрешить</b>', '<b>カメラ</b>をタップ → <b>許可</b>を選択'],
+  st_ios_app: ['เปิดแอป <b>ตั้งค่า</b> ของ iPhone → แตะ <b>{br}</b>', 'Open the iPhone <b>Settings</b> app → tap <b>{br}</b>', '打开 iPhone 的<b>设置</b> → 点击 <b>{br}</b>',
+    'Откройте <b>Настройки</b> iPhone → нажмите <b>{br}</b>', 'iPhone の<b>設定</b>アプリを開く → <b>{br}</b>をタップ'],
+  st_ios_switch: ['เปิดสวิตช์ <b>กล้อง</b>', 'Turn on the <b>Camera</b> switch', '打开<b>相机</b>开关', 'Включите переключатель <b>Камера</b>', '<b>カメラ</b>のスイッチをオン'],
+  st_and1: ['แตะ <span class="k">🔒</span> หรือ <span class="k">⚙</span> ข้างช่องลิงก์ → <b>สิทธิ์</b> / <b>การอนุญาต</b>',
+    'Tap <span class="k">🔒</span> or <span class="k">⚙</span> next to the address bar → <b>Permissions</b>',
+    '点击地址栏旁的 <span class="k">🔒</span> 或 <span class="k">⚙</span> → <b>权限</b>',
+    'Нажмите <span class="k">🔒</span> или <span class="k">⚙</span> рядом с адресной строкой → <b>Разрешения</b>',
+    'アドレスバー横の <span class="k">🔒</span> または <span class="k">⚙</span> をタップ → <b>権限</b>'],
+  st_lock: ['แตะ <span class="k">🔒</span> ข้างช่องลิงก์', 'Tap <span class="k">🔒</span> next to the address bar', '点击地址栏旁的 <span class="k">🔒</span>',
+    'Нажмите <span class="k">🔒</span> рядом с адресной строкой', 'アドレスバー横の <span class="k">🔒</span> をタップ'],
+  st_set: ['ตั้ง <b>กล้อง</b> เป็น <b>อนุญาต</b>', 'Set <b>Camera</b> to <b>Allow</b>', '将<b>相机</b>设为<b>允许</b>', 'Для <b>Камеры</b> выберите <b>Разрешить</b>', '<b>カメラ</b>を<b>許可</b>に設定'],
+  native: ['📸 ถ่ายด้วยแอปกล้องของมือถือแทน', '📸 Use the phone’s camera app instead', '📸 改用手机自带相机拍摄', '📸 Снять встроенной камерой телефона', '📸 スマホのカメラアプリで撮る'],
+  p_blocked_t: ['กล้องยังไม่ได้รับอนุญาต', 'Camera access is not allowed yet', '尚未允许使用摄像头', 'Доступ к камере не разрешён', 'カメラが許可されていません'],
+  p_blocked: ['เปิดสิทธิ์กล้องใน <b>{br}</b> ง่าย ๆ 3 ขั้น', 'Allow the camera in <b>{br}</b> in 3 easy steps', '只需 3 步即可在 <b>{br}</b> 中允许摄像头',
+    'Разрешите камеру в <b>{br}</b> за 3 простых шага', '<b>{br}</b> でカメラを許可する 3 つの手順'],
+  retry_r: ['🔄 ลองอีกครั้ง', '🔄 Try again', '🔄 重试', '🔄 Попробовать снова', '🔄 もう一度試す'],
+  p_inapp_t: ['เปิดในเบราว์เซอร์เพื่อถ่ายเซลฟี่', 'Open in a browser to take a selfie', '请在浏览器中打开以自拍', 'Откройте в браузере, чтобы сделать селфи', '自撮りするにはブラウザで開いてください'],
+  p_inapp: ['{app} ไม่ให้หน้าเว็บใช้กล้อง กดปุ่มด้านล่างเพื่อเปิดใน <b>{brw}</b> แล้วกล้องจะเปิดให้เอง',
+    '{app} doesn’t let web pages use the camera. Tap the button below to open in <b>{brw}</b> and the camera will open by itself',
+    '{app} 不允许网页使用摄像头。点击下方按钮在 <b>{brw}</b> 中打开，摄像头会自动开启',
+    '{app} не даёт сайтам доступ к камере. Нажмите кнопку ниже, чтобы открыть в <b>{brw}</b>, и камера включится сама',
+    '{app} ではWebページからカメラを使えません。下のボタンで <b>{brw}</b> で開くと、カメラが自動で起動します'],
+  open_in: ['🌐 เปิดใน {brw}', '🌐 Open in {brw}', '🌐 在 {brw} 中打开', '🌐 Открыть в {brw}', '🌐 {brw} で開く'],
+  p_inapp_note: ['ถ้ากดแล้วไม่ไป: แตะ <span class="k">⋯</span> ที่มุมจอ → <b>เปิดใน Safari</b> / <b>เปิดในเบราว์เซอร์</b>',
+    'If nothing happens: tap <span class="k">⋯</span> in the corner → <b>Open in Safari</b> / <b>Open in browser</b>',
+    '如果没有跳转：点击屏幕角落的 <span class="k">⋯</span> → <b>在 Safari 中打开</b> / <b>在浏览器中打开</b>',
+    'Если ничего не происходит: нажмите <span class="k">⋯</span> в углу → <b>Открыть в Safari</b> / <b>Открыть в браузере</b>',
+    '開かない場合：画面の隅の <span class="k">⋯</span> をタップ → <b>Safariで開く</b> / <b>ブラウザで開く</b>'],
+  copy_btn: ['🔗 คัดลอกลิงก์ไปเปิดเอง', '🔗 Copy the link to open it yourself', '🔗 复制链接自行打开', '🔗 Скопировать ссылку', '🔗 リンクをコピーして開く'],
+  p_busy_t: ['กล้องกำลังถูกใช้โดยแอปอื่น', 'The camera is being used by another app', '摄像头正被其他应用占用', 'Камера занята другим приложением', 'カメラが他のアプリで使用中です'],
+  p_busy: ['ปิดแอปกล้องหรือวิดีโอคอลที่เปิดอยู่ แล้วลองอีกครั้ง', 'Close any camera or video call app, then try again', '请关闭正在使用的相机或视频通话应用，然后重试',
+    'Закройте приложение камеры или видеозвонка и попробуйте снова', 'カメラやビデオ通話のアプリを閉じてから、もう一度お試しください'],
+  retry: ['ลองอีกครั้ง', 'Try again', '重试', 'Попробовать снова', 'もう一度試す'],
+  p_nocam_t: ['ไม่พบกล้องในเครื่องนี้', 'No camera found on this device', '此设备上未找到摄像头', 'Камера на устройстве не найдена', 'この端末にカメラが見つかりません'],
+  p_nocam: ['ลองถ่ายด้วยแอปกล้องของมือถือแทน', 'Try the phone’s camera app instead', '请改用手机自带相机拍摄', 'Попробуйте встроенную камеру телефона', 'スマホのカメラアプリをお試しください'],
+  p_nosup_t: ['เบราว์เซอร์นี้เปิดกล้องไม่ได้', 'This browser can’t open the camera', '此浏览器无法打开摄像头', 'Этот браузер не может открыть камеру', 'このブラウザではカメラを開けません'],
+  p_nosup: ['เปิดหน้านี้ใน <b>{brw}</b> หรือใช้แอปกล้องของมือถือแทน', 'Open this page in <b>{brw}</b> or use the phone’s camera app instead',
+    '请在 <b>{brw}</b> 中打开本页，或改用手机自带相机', 'Откройте страницу в <b>{brw}</b> или используйте камеру телефона',
+    'このページを <b>{brw}</b> で開くか、スマホのカメラアプリを使ってください'],
+  face_none: ['ไม่เจอใบหน้าในรูป ลองถ่ายใหม่ให้เห็นหน้าชัด ๆ ในที่สว่าง', 'No face found. Retake with your face clearly visible in good light',
+    '未检测到面部。请在光线充足处重新拍摄，让脸部清晰可见', 'Лицо не найдено. Сделайте снимок заново при хорошем освещении',
+    '顔が見つかりません。明るい場所で顔がはっきり写るように撮り直してください'],
+  face_many: ['มีหลายคนในรูป ถ่ายใหม่ให้เห็นหน้าคุณชัดคนเดียว', 'Several people in the photo. Retake with only your face clearly visible',
+    '照片中有多人。请重新拍摄，只拍您一个人', 'На фото несколько человек. Сделайте снимок, где видно только вас',
+    '複数の人が写っています。あなた一人がはっきり写るように撮り直してください'],
+  face_small: ['ขยับเข้าใกล้กล้อง ให้หน้าอยู่กลางกรอบในที่สว่าง แล้วถ่ายใหม่', 'Move closer to the camera, keep your face centered in good light, and retake',
+    '请靠近摄像头，在光线充足处让脸部居中后重新拍摄', 'Подойдите ближе, держите лицо по центру при хорошем свете и снимите снова',
+    'カメラに近づき、明るい場所で顔を中央に合わせて撮り直してください'],
+  face_bad: ['อ่านใบหน้าไม่ได้ กรุณาถ่ายใหม่', 'Couldn’t read your face, please retake', '无法识别面部，请重新拍摄', 'Не удалось распознать лицо, снимите ещё раз',
+    '顔を読み取れませんでした。撮り直してください'],
+  searching: ['กำลังค้นหารูปของคุณ…', 'Searching for your photos…', '正在查找您的照片…', 'Ищем ваши фото…', 'あなたの写真を検索中…'],
+  maybe_only: ['ยังไม่พบรูปที่ตรงชัด ๆ ลองถ่ายเซลฟี่ใหม่ หรือกดดูรูปที่อาจเป็นคุณด้านล่าง',
+    'No clear match yet. Try another selfie, or check the possible matches below', '暂未找到明确匹配。请重新自拍，或查看下方可能是您的照片',
+    'Точных совпадений пока нет. Сделайте новое селфи или посмотрите возможные совпадения ниже',
+    'はっきり一致する写真はまだありません。撮り直すか、下の「あなたかもしれない写真」をご覧ください'],
+  none_found: ['ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ในที่สว่าง ไม่ใส่แว่นดำ/หน้ากาก',
+    'No photos match this face yet. Try a front-facing selfie in good light, without sunglasses or a mask',
+    '暂未找到与此面部匹配的照片。请在光线充足处正脸自拍，不戴墨镜/口罩',
+    'Фото с этим лицом пока нет. Сделайте селфи анфас при хорошем свете, без тёмных очков и маски',
+    'この顔に一致する写真はまだありません。明るい場所で正面から、サングラスやマスクなしで撮ってください'],
+  found_n: ['พบ {n} รูปที่น่าจะเป็นคุณ', 'Found {n} photos that are likely you', '找到 {n} 张可能是您的照片', 'Найдено фото, вероятно с вами: {n}', 'あなたらしい写真が {n} 枚見つかりました'],
+  maybe_btn: ['ดูรูปที่อาจเป็นคุณ (ไม่แน่ใจ) อีก {n} รูป', 'See {n} more photos that might be you (not sure)', '再看 {n} 张可能是您的照片（不确定）',
+    'Ещё {n} фото, где, возможно, вы (не уверены)', 'あなたかもしれない写真をあと {n} 枚見る（不確か）'],
+  found_plus: ['พบ {n} รูป + อาจเป็นคุณ {m} รูป', 'Found {n} photos + {m} possible', '找到 {n} 张 + 可能是您 {m} 张', 'Найдено: {n} + возможно вы: {m}',
+    '{n} 枚 + あなたかもしれない写真 {m} 枚'],
+  too_long: ['รอนานเกินไป ตรวจสอบอินเทอร์เน็ตแล้วกดถ่ายใหม่', 'This took too long. Check your internet and take the photo again', '等待时间过长。请检查网络后重新拍摄',
+    'Слишком долго. Проверьте интернет и снимите снова', '時間がかかりすぎました。接続を確認して撮り直してください'],
+  face_fail: ['ค้นหาด้วยใบหน้าไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'Face search failed. Check your internet and try again', '人脸搜索失败。请检查网络后重试',
+    'Поиск по лицу не удался. Проверьте интернет и попробуйте снова', '顔検索に失敗しました。接続を確認してもう一度お試しください'],
+  wait1: ['กำลังเตรียม', 'Preparing', '正在准备', 'Готовим', '準備中'],
+  wait2: ['ภาพตัวอย่าง', 'preview', '预览图', 'превью', 'プレビュー'],
+  rule: ['รูปละ {p}', '{p} per photo', '每张 {p}', '{p} за фото', '1枚 {p}'],
+  promo: [' · โปร {n} รูป {p}', ' · deal: {n} photos {p}', ' · 优惠：{n} 张 {p}', ' · акция: {n} фото за {p}', ' · セット：{n} 枚 {p}'],
+  sale_on: ['📸 รูปงานนี้จำหน่าย <b>{rule}</b>', '📸 Photos from this event are for sale: <b>{rule}</b>', '📸 本活动照片出售：<b>{rule}</b>',
+    '📸 Фото этого события продаются: <b>{rule}</b>', '📸 このイベントの写真を販売中：<b>{rule}</b>'],
+  sale_how: ['แตะ ＋ ที่รูป → ชำระเงินด้วยการสแกน QR → เลือกรูปสลิป (ระบบอ่านแค่เลขอ้างอิง ไม่อัปโหลดรูป) → ได้รูปเต็มไม่มีลายน้ำ หลังช่างภาพตรวจยอด',
+    'Tap ＋ on photos → pay by scanning the QR → choose your slip image (only the reference number is read, nothing is uploaded) → get full photos without watermark after the photographer checks the payment',
+    '点击照片上的 ＋ → 扫描二维码付款 → 选择转账凭证图片（仅读取参考号，不上传图片）→ 摄影师核对款项后即可获得无水印原图',
+    'Нажмите ＋ на фото → оплатите по QR → выберите фото чека (считывается только номер операции, ничего не загружается) → после проверки оплаты фотографом получите фото без водяного знака',
+    '写真の ＋ をタップ → QR を読み取って支払い → 振込明細の画像を選ぶ（照会番号のみ読み取り、画像はアップロードされません）→ カメラマンが入金を確認後、透かしなしのフル画像を入手'],
+  sale_off: ['📸 รูปงานนี้จำหน่าย แต่ช่างภาพยังไม่เปิดชำระเงินออนไลน์', '📸 Photos from this event are for sale, but the photographer hasn’t enabled online payment yet',
+    '📸 本活动照片出售，但摄影师尚未开通在线付款', '📸 Фото продаются, но фотограф ещё не включил онлайн-оплату',
+    '📸 このイベントの写真は販売中ですが、オンライン決済はまだ利用できません'],
+  contact: ['ติดต่อช่างภาพ: <b>{c}</b>', 'Contact the photographer: <b>{c}</b>', '联系摄影师：<b>{c}</b>', 'Связаться с фотографом: <b>{c}</b>', 'カメラマンの連絡先：<b>{c}</b>'],
+  cart_sum: ['🛒 {n} รูป · {amt}', '🛒 {n} photos · {amt}', '🛒 {n} 张 · {amt}', '🛒 Фото: {n} · {amt}', '🛒 {n} 枚 · {amt}'],
+  promo_more: ['เพิ่มอีก {k} รูป ได้ราคาโปร {n} รูป {p}', 'Add {k} more to get the {n}-photo deal for {p}', '再加 {k} 张即可享受 {n} 张 {p} 的优惠',
+    'Добавьте ещё {k}, чтобы получить акцию {n} фото за {p}', 'あと {k} 枚で {n} 枚 {p} のセット価格'],
+  in_cart: ['✓ อยู่ในตะกร้า (แตะเพื่อเอาออก)', '✓ In cart (tap to remove)', '✓ 已在购物车（点击移除）', '✓ В корзине (нажмите, чтобы убрать)', '✓ カートに入っています（タップで削除）'],
+  add_cart: ['🛒 ใส่ตะกร้า', '🛒 Add to cart', '🛒 加入购物车', '🛒 В корзину', '🛒 カートに入れる'],
+  qr_title: ['PromptPay · พร้อมเพย์', 'PromptPay', 'PromptPay', 'PromptPay', 'PromptPay'],
+  qr_manual: ['สแกนจ่าย · กรอกยอดเอง', 'Scan to pay · enter amount', '扫码付款 · 自行输入金额', 'Сканируйте · введите сумму', 'スキャンして支払い・金額を入力'],
+  remove: ['เอาออก', 'Remove', '移除', 'Убрать', '削除'],
+  co_count: ['{n} รูป · {rule}', '{n} photos · {rule}', '{n} 张 · {rule}', 'Фото: {n} · {rule}', '{n} 枚 · {rule}'],
+  co_amt: ['ยอดชำระ {amt}', 'Total {amt}', '应付金额 {amt}', 'К оплате {amt}', 'お支払い額 {amt}'],
+  co_rule: ['ได้รูปเต็ม ไม่มีลายน้ำ ดาวน์โหลดได้ที่หน้านี้หลังช่างภาพตรวจยอดเงิน',
+    'Full-size photos without watermark, downloadable on this page after the photographer checks your payment',
+    '无水印原图，摄影师核对款项后可在本页下载',
+    'Полноразмерные фото без водяного знака — скачать на этой странице после проверки оплаты фотографом',
+    '透かしなしのフルサイズ写真。カメラマンが入金を確認後、このページからダウンロードできます'],
+  pay_head: ['สแกนจ่ายด้วยแอปธนาคาร', 'Scan to pay with your banking app', '使用银行 App 扫码付款', 'Оплатите через банковское приложение', '銀行アプリでスキャンして支払う'],
+  pay_alt: ['QR ชำระเงิน', 'Payment QR', '付款二维码', 'QR для оплаты', '支払い用 QR'],
+  acc: ['ชื่อบัญชี {a}', 'Account name {a}', '账户名 {a}', 'Получатель {a}', '口座名義 {a}'],
+  pp: ['พร้อมเพย์ {p}', 'PromptPay {p}', 'PromptPay {p}', 'PromptPay {p}', 'PromptPay {p}'],
+  transfer: ['โอนยอด {amt}', 'transfer {amt}', '转账 {amt}', 'перевести {amt}', '振込額 {amt}'],
+  pay_tips: ['จ่ายจากมือถือเครื่องนี้: กด “บันทึก QR” (หรือกดค้างที่รูป) → เปิดแอปธนาคาร → สแกน → เลือกรูปจากอัลบั้ม',
+    'Paying from this phone: tap “Save QR” (or long-press the image) → open your banking app → scan → choose the image from your gallery',
+    '用本机付款：点击“保存二维码”（或长按图片）→ 打开银行 App → 扫一扫 → 从相册选择图片',
+    'Оплата с этого телефона: нажмите «Сохранить QR» (или удерживайте изображение) → откройте банковское приложение → сканировать → выберите изображение из галереи',
+    'このスマホで支払う場合：「QR を保存」をタップ（または画像を長押し）→ 銀行アプリを開く → スキャン → アルバムから画像を選択'],
+  save_qr: ['💾 บันทึก QR', '💾 Save QR', '💾 保存二维码', '💾 Сохранить QR', '💾 QR を保存'],
+  slip_ok: ['✓ อ่านสลิปแล้ว: เลขอ้างอิง {ref}{bank} (รูปสลิปไม่ถูกส่งขึ้นระบบ)', '✓ Slip read: reference {ref}{bank} (the slip image is not uploaded)',
+    '✓ 已读取凭证：参考号 {ref}{bank}（凭证图片不会上传）', '✓ Чек прочитан: номер {ref}{bank} (фото чека не загружается)',
+    '✓ 明細を読み取りました：照会番号 {ref}{bank}（明細画像はアップロードされません）'],
+  bank_code: ['ธนาคารรหัส {c}', 'bank code {c}', '银行代码 {c}', 'код банка {c}', '銀行コード {c}'],
+  slip_bad: ['อ่าน QR บนสลิปไม่ได้ กรอกรายละเอียดการโอนด้านล่างแทน', 'Couldn’t read the slip QR. Enter the transfer details below instead',
+    '无法读取凭证二维码，请在下方填写转账信息', 'QR на чеке не читается. Укажите данные перевода ниже', '明細の QR を読み取れません。下に振込の詳細を入力してください'],
+  slip_reading: ['กำลังอ่าน QR บนสลิป…', 'Reading the QR on your slip…', '正在读取凭证上的二维码…', 'Считываем QR на чеке…', '明細の QR を読み取り中…'],
+  slip_change: ['📎 เปลี่ยนสลิป', '📎 Change slip', '📎 更换凭证', '📎 Заменить чек', '📎 明細を変更'],
+  slip_notslip: ['QR ในรูปนี้ไม่ใช่ QR ของสลิปโอนเงิน กรอกรายละเอียดการโอนด้านล่างแทน',
+    'The QR in this image isn’t a transfer slip QR. Enter the transfer details below instead', '此图片中的二维码不是转账凭证二维码，请在下方填写转账信息',
+    'QR на этом изображении — не QR чека перевода. Укажите данные перевода ниже', 'この画像の QR は振込明細の QR ではありません。下に振込の詳細を入力してください'],
+  slip_open_fail: ['เปิดรูปสลิปไม่ได้ ลองเลือกใหม่', 'Couldn’t open the slip image. Try choosing it again', '无法打开凭证图片，请重新选择',
+    'Не удалось открыть фото чека. Выберите снова', '明細画像を開けませんでした。もう一度選んでください'],
+  oe_not_for_sale: ['งานนี้ปิดการขายแล้ว', 'Sales for this event are closed', '本活动已停止销售', 'Продажи по этому событию закрыты', 'このイベントの販売は終了しました'],
+  oe_bad_items: ['มีรูปในตะกร้าที่ถูกลบไปแล้ว รีเฟรชหน้าแล้วลองใหม่', 'Some photos in your cart were removed. Refresh the page and try again',
+    '购物车中有照片已被删除，请刷新页面后重试', 'Некоторые фото из корзины удалены. Обновите страницу и попробуйте снова',
+    'カート内の一部の写真が削除されました。ページを再読み込みしてもう一度お試しください'],
+  oe_bad_buyer: ['กรอกชื่อและเบอร์โทรให้ครบ', 'Please fill in your name and phone', '请填写完整的姓名和电话', 'Укажите имя и телефон', 'お名前と電話番号を入力してください'],
+  oe_too_many: ['มีคำสั่งซื้อเข้ามามาก รอสักครู่แล้วลองใหม่', 'Too many orders right now. Please wait a moment and try again', '订单较多，请稍后再试',
+    'Сейчас слишком много заказов. Подождите немного и попробуйте снова', '注文が集中しています。少し待ってからもう一度お試しください'],
+  oe_album: ['ไม่พบอัลบั้มนี้ หรือหมดอายุแล้ว', 'Album not found, or it has expired', '未找到该相册，或相册已过期',
+    'Альбом не найден или срок его действия истёк', 'アルバムが見つからないか、有効期限が切れています'],
+  oe_slip_used: ['สลิปนี้ถูกใช้ส่งคำสั่งซื้อไปแล้ว ใช้สลิปของการโอนครั้งนี้', 'This slip was already used for an order. Use the slip from this transfer',
+    '此凭证已用于其他订单，请使用本次转账的凭证', 'Этот чек уже использован. Используйте чек этого перевода', 'この明細はすでに注文に使われています。今回の振込の明細を使ってください'],
+  oe_bad_slip: ['เลขอ้างอิงบนสลิปไม่ถูกต้อง ลองเลือกรูปสลิปใหม่', 'The reference number on the slip is invalid. Try choosing the slip image again',
+    '凭证上的参考号无效，请重新选择凭证图片', 'Неверный номер операции на чеке. Выберите фото чека снова', '明細の照会番号が正しくありません。明細画像を選び直してください'],
+  oe_slip_missing: ['เลือกรูปสลิป หรือกรอกเวลาโอน · ธนาคาร · เลขท้ายบัญชี (6 ตัวอักษรขึ้นไป)',
+    'Choose a slip image, or enter the transfer time · bank · last digits of your account (6+ characters)',
+    '请选择凭证图片，或填写转账时间 · 银行 · 账号尾号（至少 6 个字符）',
+    'Выберите фото чека или укажите время · банк · последние цифры счёта (от 6 символов)',
+    '明細画像を選ぶか、振込時刻・銀行・口座の下桁を入力してください（6文字以上）'],
+  need_name: ['กรอกชื่อก่อน', 'Please enter your name', '请先填写姓名', 'Укажите имя', 'お名前を入力してください'],
+  need_contact: ['กรอกเบอร์โทรหรือ LINE ID ไว้ติดต่อกลับ', 'Enter a phone number or LINE ID so we can contact you', '请填写电话或 LINE ID 以便联系',
+    'Укажите телефон или LINE ID для связи', 'ご連絡用に電話番号または LINE ID を入力してください'],
+  need_slip: ['เลือกรูปสลิปโอนเงินก่อนส่งคำสั่งซื้อ', 'Choose your transfer slip image before placing the order', '提交订单前请先选择转账凭证图片',
+    'Перед отправкой заказа выберите фото чека перевода', '注文の前に振込明細の画像を選んでください'],
+  sending: ['กำลังส่งคำสั่งซื้อ…', 'Sending your order…', '正在提交订单…', 'Отправляем заказ…', '注文を送信中…'],
+  calc_diff: [' (ยอดที่ระบบคำนวณ {amt})', ' (amount calculated by the system: {amt})', '（系统计算金额 {amt}）', ' (сумма по расчёту системы: {amt})', '（システム計算額 {amt}）'],
+  order_sent: ['✅ ส่งคำสั่งซื้อ #{code} แล้ว{diff} · รอช่างภาพตรวจยอดเงิน แล้วกลับมาดาวน์โหลดที่หน้านี้ได้เลย (เปิดลิงก์เดิมด้วยเครื่องนี้)',
+    '✅ Order #{code} sent{diff} · Wait for the photographer to check the payment, then come back to download on this page (open the same link on this device)',
+    '✅ 订单 #{code} 已提交{diff} · 请等待摄影师核对款项，之后回到本页下载（用本设备打开同一链接）',
+    '✅ Заказ #{code} отправлен{diff} · Дождитесь проверки оплаты фотографом и вернитесь на эту страницу, чтобы скачать (откройте ту же ссылку на этом устройстве)',
+    '✅ 注文 #{code} を送信しました{diff} · カメラマンの入金確認後、このページからダウンロードできます（この端末で同じリンクを開いてください）'],
+  send_fail: ['ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', 'Couldn’t send. Check your internet and try again', '提交失败，请检查网络后重试',
+    'Не удалось отправить. Проверьте интернет и попробуйте снова', '送信できませんでした。接続を確認してもう一度お試しください'],
+  st_pending: ['⏳ รอตรวจยอดเงิน', '⏳ Awaiting payment check', '⏳ 等待核对款项', '⏳ Ожидает проверки оплаты', '⏳ 入金確認待ち'],
+  st_approved: ['✅ อนุมัติแล้ว', '✅ Approved', '✅ 已批准', '✅ Одобрено', '✅ 承認済み'],
+  st_rejected: ['❌ ไม่อนุมัติ', '❌ Not approved', '❌ 未批准', '❌ Не одобрено', '❌ 承認されませんでした'],
+  order_line: ['คำสั่งซื้อ #{code} · {n} รูป · {amt}', 'Order #{code} · {n} photos · {amt}', '订单 #{code} · {n} 张 · {amt}', 'Заказ #{code} · фото: {n} · {amt}',
+    '注文 #{code} · {n} 枚 · {amt}'],
+  note: ['หมายเหตุจากช่างภาพ: {note}', 'Note from the photographer: {note}', '摄影师备注：{note}', 'Комментарий фотографа: {note}', 'カメラマンからのメモ：{note}'],
+  dl_bought: ['⬇ ดู/ดาวน์โหลดรูปที่ซื้อ ({n})', '⬇ View/download purchased photos ({n})', '⬇ 查看/下载已购照片（{n}）', '⬇ Открыть/скачать купленные фото ({n})',
+    '⬇ 購入した写真を表示・ダウンロード（{n}）'],
+  bought_view: ['รูปที่ซื้อแล้ว {n} รูป · แตะรูปเพื่อดาวน์โหลด', 'Purchased photos: {n} · tap a photo to download', '已购照片 {n} 张 · 点击照片下载',
+    'Купленные фото: {n} · нажмите на фото, чтобы скачать', '購入済みの写真 {n} 枚 · タップしてダウンロード'],
+  link_copied: ['คัดลอกลิงก์แล้ว', 'Link copied', '链接已复制', 'Ссылка скопирована', 'リンクをコピーしました'],
+};
+function pickLang() {
+  const ok = c => LANGS.includes(c) ? c : null;
+  const q = new URLSearchParams(location.search).get('lang');
+  let saved = null; try { saved = localStorage.getItem('kpcLang'); } catch (e) {}
+  if (ok(q)) return q;
+  if (ok(saved)) return saved;
+  for (const l of navigator.languages || [navigator.language || '']) { const c = ok(String(l).slice(0, 2).toLowerCase()); if (c) return c; }
+  return 'en';
+}
+let LANG = pickLang(), LI_ = LANGS.indexOf(LANG);
+function t(id, v) {
+  const row = L[id]; if (!row) return id;
+  let s = row[LI_] != null ? row[LI_] : row[1];
+  if (v) s = s.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : m);
+  if (LI_ === 1) s = s.replace(/(^|[^\d,.])1 photos\b/g, (m, a) => a + '1 photo');
+  return s;
+}
+// ข้อความคงที่ในหน้า: data-i (ข้อความ) · data-i-aria · data-i-alt · data-i-ph
+function applyStatic() {
+  document.documentElement.lang = LANG_TAG[LI_];
+  for (const el of document.querySelectorAll('[data-tx]')) el.textContent = t(el.dataset.tx);
+  for (const el of document.querySelectorAll('[data-i-aria]')) el.setAttribute('aria-label', t(el.dataset.iAria));
+  for (const el of document.querySelectorAll('[data-i-alt]')) el.alt = t(el.dataset.iAlt);
+  for (const el of document.querySelectorAll('[data-i-ph]')) el.placeholder = t(el.dataset.iPh);
+  for (const s of document.querySelectorAll('select.lang')) { s.value = LANG; s.setAttribute('aria-label', t('lang')); }
+}
+// ข้อความที่เปลี่ยนตามสถานะ: จำวิธีสร้างไว้ เปลี่ยนภาษาแล้วสร้างใหม่ได้ทันที
+const DYN = new Set();
+function put(el, f) {
+  if (typeof f === 'function') { el._f = f; DYN.add(el); el.textContent = f(); }
+  else { el._f = null; DYN.delete(el); el.textContent = f || ''; }
+}
+function setLang(l) {
+  if (!LANGS.includes(l) || l === LANG) return;
+  LANG = l; LI_ = LANGS.indexOf(l);
+  try { localStorage.setItem('kpcLang', l); } catch (e) {}
+  applyStatic();
+  for (const el of DYN) if (el._f) el.textContent = el._f();
+  rerender();
+}
+
 const slug = new URLSearchParams(location.search).get('a') || '';
 let album = null, all = [], view = [], shown = 0, cur = -1, faceReady = null;
 let SALE = null, byKey = new Map(), cart = [], orders = [], ordTimer = 0, slip = null, qrText = null, orderMsg = '';
 // โหมดขาย: หน้าเว็บไม่มี Drive id ของรูปจริง → ใช้รูปตัวอย่างใส่ลายน้ำ (p) ที่แอปช่างภาพทำไว้ใน Google Drive ของช่างภาพเอง
 // รูปที่ซื้อแล้ว (อนุมัติ) ได้ Drive id ของรูปจริงกลับมา · ไม่มีรูปใดผ่าน/เก็บใน Supabase
-const WAIT_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#1b2433"/><text x="100" y="92" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">กำลังเตรียม</text><text x="100" y="116" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">ภาพตัวอย่าง</text></svg>');
-const pic = (p, w) => p.d ? thumb(p.d, w) : p.p ? thumb(p.p, w) : WAIT_PIC;
-const bigPic = p => p.d ? large(p.d) : p.p ? large(p.p) : WAIT_PIC;
+const WAIT_PIC = {};
+const xmlEsc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const waitPic = () => WAIT_PIC[LANG] || (WAIT_PIC[LANG] = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#1b2433"/><text x="100" y="92" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">' + xmlEsc(t('wait1')) + '</text><text x="100" y="116" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">' + xmlEsc(t('wait2')) + '</text></svg>'));
+const pic = (p, w) => p.d ? thumb(p.d, w) : p.p ? thumb(p.p, w) : waitPic();
+const bigPic = p => p.d ? large(p.d) : p.p ? large(p.p) : waitPic();
 const buyable = p => !!(p && !p.d && p.p);
 
 const thumb = (d, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(d) + '&sz=w' + w;
 const large = d => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(d) + '=w1800';
 const download = d => 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(d) + '&export=download';
 
-function status(msg, bad) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('bad', !!bad); }
+function status(msg, bad) { const s = $('status'); put(s, msg); s.classList.toggle('bad', !!bad); }
 
 async function rpc(fn, body) {
   const controller = new AbortController();
@@ -298,17 +614,14 @@ async function rpc(fn, body) {
 }
 
 async function load() {
-  if (!/^[A-Za-z0-9_-]{16,48}$/.test(slug)) return fail('ลิงก์ไม่ถูกต้อง — สแกน QR ของงานอีกครั้ง');
+  if (!/^[A-Za-z0-9_-]{16,48}$/.test(slug)) return fail('bad_link');
   try { album = await rpc('album_public', { p_slug: slug }); }
-  catch (e) { return fail('โหลดอัลบั้มไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้านี้'); }
-  if (!album) return fail('ไม่พบอัลบั้มนี้ หรืออัลบั้มหมดอายุแล้ว');
+  catch (e) { return fail('load_fail'); }
+  if (!album) return fail('not_found');
   all = album.photos || [];
-  document.title = (album.title || 'อัลบั้ม') + ' · ค้นหารูปของคุณ';
-  $('title').textContent = album.title || 'อัลบั้มรูป';
   SALE = album.sale || null;
   byKey = new Map(all.map(p => [p.k, p]));
-  $('sub').textContent = all.length + ' รูป · ' + (album.face ? 'ถ่ายเซลฟี่เพื่อค้นหารูปของคุณ'
-    : SALE ? 'แตะ ＋ ที่รูปเพื่อใส่ตะกร้า' : 'แตะรูปเพื่อดูและดาวน์โหลด');
+  header();
   if (SALE) setupSale();
   refreshOrders();
   $('search').classList.toggle('hidden', !album.face);
@@ -320,9 +633,15 @@ async function load() {
   if (album.face) { if (ENV.app) escapeInApp(); else setTimeout(openCamera, 400); }
 }
 
-function fail(msg) {
-  $('sub').textContent = '';
-  $('empty').textContent = msg;
+function header() {
+  document.title = (album.title || t('album')) + ' · ' + t('title_default');
+  put($('title'), () => album.title || t('album'));
+  put($('sub'), () => t('n_photos', { n: all.length }) + ' · ' + t(album.face ? 'sub_face' : SALE ? 'sub_sale' : 'sub_view'));
+}
+
+function fail(id) {
+  put($('sub'), '');
+  put($('empty'), () => t(id));
   $('empty').classList.remove('hidden');
 }
 
@@ -334,7 +653,7 @@ function resetScanResults() {
   $('dl').removeAttribute('href');
   $('selfImg').removeAttribute('src');
   $('grid').textContent = '';
-  $('count').textContent = '';
+  put($('count'), '');
   for (const id of ['bar', 'self', 'moreBox', 'maybeBox', 'empty']) $(id).classList.add('hidden');
 }
 
@@ -342,12 +661,12 @@ function setView(list, label, filtered) {
   view = list; shown = 0;
   $('grid').textContent = '';
   $('bar').classList.remove('hidden');
-  $('count').textContent = label;
+  put($('count'), label);
   // งานที่เปิดค้นหาด้วยใบหน้า ไม่มีปุ่มแสดงรูปทุกคน (ให้เห็นเฉพาะรูปของตัวเอง)
   $('clear').classList.toggle('hidden', !filtered || !!(album && album.face));
   $('addAll').classList.toggle('hidden', !canBuy() || !list.some(buyable));
   $('empty').classList.toggle('hidden', list.length > 0);
-  if (!list.length) $('empty').textContent = filtered ? 'ไม่พบรูปที่ตรงกัน ลองถ่ายเซลฟี่ใหม่ให้เห็นหน้าชัด ๆ' : 'ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน';
+  if (!list.length) put($('empty'), () => t(filtered ? 'empty_match' : 'empty_album'));
   renderMore();
 }
 
@@ -359,13 +678,13 @@ function renderMore() {
     const b = document.createElement('button');
     b.className = 'ph'; b.type = 'button'; b.dataset.i = i;
     const img = document.createElement('img');
-    img.loading = 'lazy'; img.decoding = 'async'; img.alt = p.n || 'รูป';
+    img.loading = 'lazy'; img.decoding = 'async'; img.alt = p.n || t('photo');
     img.src = pic(p, 480);
     b.appendChild(img);
-    if (p.d && SALE) { const o = document.createElement('span'); o.className = 'own'; o.textContent = '✓ ซื้อแล้ว'; b.appendChild(o); }
+    if (p.d && SALE) { const o = document.createElement('span'); o.className = 'own'; o.textContent = t('bought'); b.appendChild(o); }
     else if (canBuy() && p.p) {
       const k = document.createElement('span'); k.className = 'pick'; k.setAttribute('role', 'checkbox');
-      k.setAttribute('aria-label', 'ใส่ตะกร้า'); b.appendChild(k); markCard(b, p);
+      k.setAttribute('aria-label', t('add_cart_aria')); b.appendChild(k); markCard(b, p);
     }
     frag.appendChild(b);
   }
@@ -377,7 +696,7 @@ function renderMore() {
 function showAll() {
   resetScanResults();
   status('');
-  setView(all, 'ทั้งหมด ' + all.length + ' รูป', false);
+  setView(all, () => t('all_n', { n: all.length }), false);
 }
 
 // ---------- ค้นหาด้วยใบหน้า ----------
@@ -434,9 +753,9 @@ function trackModelFetch() {
 }
 let waitingModel = false;
 function showPrep() {
-  const t = modelPct >= 100 ? '' : 'กำลังเตรียมระบบจดจำใบหน้า ' + modelPct + '% (โหลดครั้งแรกครั้งเดียว)';
-  $('camPrep').textContent = t;
-  if (waitingModel) status(t || 'กำลังอ่านใบหน้าจากเซลฟี่…');
+  const txt = () => modelPct >= 100 ? '' : t('prep', { p: modelPct });
+  put($('camPrep'), txt);
+  if (waitingModel) status(() => txt() || t('reading'));
 }
 
 // ย่อภาพเซลฟี่ให้ด้านยาวไม่เกิน SELFIE_EDGE และหมุนตาม EXIF (เบราว์เซอร์ทำให้ผ่าน createImageBitmap)
@@ -483,12 +802,14 @@ const ENV = (() => {
   const br = /SamsungBrowser/i.test(UA) ? 'Samsung Internet'
     : /CriOS/i.test(UA) ? 'Chrome' : /FxiOS|Firefox/i.test(UA) ? 'Firefox'
     : /EdgA|EdgiOS|Edg\//i.test(UA) ? 'Edge' : /OPR|OPiOS|Opera/i.test(UA) ? 'Opera'
-    : (ios && /Safari/i.test(UA)) ? 'Safari' : /Chrome/i.test(UA) ? 'Chrome' : 'เบราว์เซอร์';
+    : (ios && /Safari/i.test(UA)) ? 'Safari' : /Chrome/i.test(UA) ? 'Chrome' : '';
   return { ios, android, app, br, safari: br === 'Safari' };
 })();
-const APP_NAME = { line: 'LINE', facebook: 'Facebook / Messenger', instagram: 'Instagram', tiktok: 'TikTok', webview: 'แอปที่เปิดลิงก์นี้' };
-const HINT_ASK = 'กด “อนุญาต” ที่หน้าต่างที่เด้งขึ้นมา เพื่อเปิดกล้อง';
-const HINT_GO = 'ให้หน้าอยู่ในกรอบ ในที่สว่าง แล้วกดปุ่มถ่าย';
+const APP_NAME = { line: 'LINE', facebook: 'Facebook / Messenger', instagram: 'Instagram', tiktok: 'TikTok' };
+const appName = () => ENV.app === 'webview' ? t('app_link') : APP_NAME[ENV.app] || t('this_app');
+const brName = () => ENV.br || t('browser');
+const HINT_ASK = () => t('hint_ask');
+const HINT_GO = () => t('hint_go');
 let permMode = '', permToken = 0, permStatus = null;
 
 async function camPerm() {
@@ -510,13 +831,13 @@ async function requestCam() {
   if ($('perm').open) $('perm').close();
   const token = ++permToken;
   camFacing = 'user';
-  $('camHint').textContent = HINT_ASK;
+  put($('camHint'), HINT_ASK);
   $('camShot').disabled = true;
   if (!$('cam').open) $('cam').showModal();
   try {
     await startStream();
     if (token !== permToken || !$('cam').open) { stopStream(); return; }   // ผู้ใช้กดยกเลิกไปแล้ว
-    $('camHint').textContent = HINT_GO;
+    put($('camHint'), HINT_GO);
     $('camShot').disabled = false;
   } catch (e) {
     if (token !== permToken || !$('cam').open) return;
@@ -546,43 +867,40 @@ function escapeInApp() {
   setTimeout(() => { if (!$('cam').open) showPerm('inapp'); }, tried ? 0 : 1500);
 }
 async function copyLink(btn) {
-  try { await navigator.clipboard.writeText(location.href); btn.textContent = '✅ คัดลอกแล้ว — ไปวางในช่องลิงก์ของ Safari'; }
-  catch (e) { prompt('คัดลอกลิงก์นี้ไปเปิดใน Safari', location.href); }
+  try { await navigator.clipboard.writeText(location.href); btn.textContent = t('copied'); }
+  catch (e) { prompt(t('copy_prompt'), location.href); }
 }
 
 const LI = a => '<ol class="steps">' + a.map(s => '<li>' + s + '</li>').join('') + '</ol>';
 function blockedSteps() {
-  const last = 'กลับมากด <b>ลองอีกครั้ง</b>';
-  if (ENV.ios && ENV.safari) return LI(['แตะ <span class="k">aA</span> ข้างช่องลิงก์ → <b>การตั้งค่าเว็บไซต์</b>',
-    'แตะ <b>กล้อง</b> → เลือก <b>อนุญาต</b>', last]);
-  if (ENV.ios) return LI(['เปิดแอป <b>ตั้งค่า</b> ของ iPhone → แตะ <b>' + ENV.br + '</b>', 'เปิดสวิตช์ <b>กล้อง</b>', last]);
-  if (ENV.android) return LI(['แตะ <span class="k">🔒</span> หรือ <span class="k">⚙</span> ข้างช่องลิงก์ → <b>สิทธิ์</b> / <b>การอนุญาต</b>',
-    'แตะ <b>กล้อง</b> → เลือก <b>อนุญาต</b>', last]);
-  return LI(['แตะ <span class="k">🔒</span> ข้างช่องลิงก์', 'ตั้ง <b>กล้อง</b> เป็น <b>อนุญาต</b>', last]);
+  const last = t('st_last');
+  if (ENV.ios && ENV.safari) return LI([t('st_ios_s1'), t('st_cam_allow'), last]);
+  if (ENV.ios) return LI([t('st_ios_app', { br: brName() }), t('st_ios_switch'), last]);
+  if (ENV.android) return LI([t('st_and1'), t('st_cam_allow'), last]);
+  return LI([t('st_lock'), t('st_set'), last]);
 }
 
 function showPerm(mode) {
   permMode = mode;
-  const app = APP_NAME[ENV.app] || 'แอปนี้', brw = ENV.ios ? 'Safari' : 'Chrome';
+  const app = appName(), brw = ENV.ios ? 'Safari' : 'Chrome', br = brName();
   const B = (a, label, cls) => '<button type="button" data-a="' + a + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + label + '</button>';
-  const NATIVE = B('native', '📸 ถ่ายด้วยแอปกล้องของมือถือแทน', 'ghost');
-  const CLOSE = B('cancel', 'ปิด', 'ghost');
+  const NATIVE = B('native', t('native'), 'ghost');
+  const CLOSE = B('cancel', t('close'), 'ghost');
   const top = (ico, title, text) => '<div class="pico">' + ico + '</div><h2 id="permTitle">' + title + '</h2>' + (text ? '<p>' + text + '</p>' : '');
   const btns = x => '<div class="pbtns">' + x + '</div>';
   let h;
-  if (mode === 'blocked') h = top('🔒', 'กล้องยังไม่ได้รับอนุญาต', 'เปิดสิทธิ์กล้องใน <b>' + ENV.br + '</b> ง่าย ๆ 3 ขั้น') +
-    blockedSteps() + btns(B('reload', '🔄 ลองอีกครั้ง') + NATIVE + CLOSE);
-  else if (mode === 'inapp') h = top('🌐', 'เปิดในเบราว์เซอร์เพื่อถ่ายเซลฟี่',
-      app + ' ไม่ให้หน้าเว็บใช้กล้อง กดปุ่มด้านล่างเพื่อเปิดใน <b>' + brw + '</b> แล้วกล้องจะเปิดให้เอง') +
-    btns(B('ext', '🌐 เปิดใน ' + brw) + NATIVE + CLOSE) +
-    (iosOther() ? '<p class="note">ถ้ากดแล้วไม่ไป: แตะ <span class="k">⋯</span> ที่มุมจอ → <b>เปิดใน Safari</b> / <b>เปิดในเบราว์เซอร์</b></p>' +
-      btns(B('copy', '🔗 คัดลอกลิงก์ไปเปิดเอง', 'ghost')) : '');
-  else if (mode === 'busy') h = top('📵', 'กล้องกำลังถูกใช้โดยแอปอื่น', 'ปิดแอปกล้องหรือวิดีโอคอลที่เปิดอยู่ แล้วลองอีกครั้ง') +
-    btns(B('go', 'ลองอีกครั้ง') + NATIVE + CLOSE);
-  else if (mode === 'nocam') h = top('📷', 'ไม่พบกล้องในเครื่องนี้', 'ลองถ่ายด้วยแอปกล้องของมือถือแทน') +
+  if (mode === 'blocked') h = top('🔒', t('p_blocked_t'), t('p_blocked', { br })) +
+    blockedSteps() + btns(B('reload', t('retry_r')) + NATIVE + CLOSE);
+  else if (mode === 'inapp') h = top('🌐', t('p_inapp_t'), t('p_inapp', { app, brw })) +
+    btns(B('ext', t('open_in', { brw })) + NATIVE + CLOSE) +
+    (iosOther() ? '<p class="note">' + t('p_inapp_note') + '</p>' +
+      btns(B('copy', t('copy_btn'), 'ghost')) : '');
+  else if (mode === 'busy') h = top('📵', t('p_busy_t'), t('p_busy')) +
+    btns(B('go', t('retry')) + NATIVE + CLOSE);
+  else if (mode === 'nocam') h = top('📷', t('p_nocam_t'), t('p_nocam')) +
     btns(NATIVE + CLOSE);
-  else h = top('🌐', 'เบราว์เซอร์นี้เปิดกล้องไม่ได้', 'เปิดหน้านี้ใน <b>' + brw + '</b> หรือใช้แอปกล้องของมือถือแทน') +
-    btns((ENV.android ? B('ext', '🌐 เปิดใน Chrome') : '') + NATIVE + CLOSE);
+  else h = top('🌐', t('p_nosup_t'), t('p_nosup', { brw })) +
+    btns((ENV.android ? B('ext', t('open_in', { brw: 'Chrome' })) : '') + NATIVE + CLOSE);
   $('permBox').innerHTML = h;
   if (!$('perm').open) $('perm').showModal();
   $('perm').scrollTop = 0;
@@ -650,12 +968,7 @@ function mainFace(faces, c) {
   if (f.descriptor.length !== 128 || !f.descriptor.every(Number.isFinite)) return { err: 'bad' };
   return { f };
 }
-const FACE_ERR = {
-  none: 'ไม่เจอใบหน้าในรูป ลองถ่ายใหม่ให้เห็นหน้าชัด ๆ ในที่สว่าง',
-  many: 'มีหลายคนในรูป ถ่ายใหม่ให้เห็นหน้าคุณชัดคนเดียว',
-  small: 'ขยับเข้าใกล้กล้อง ให้หน้าอยู่กลางกรอบในที่สว่าง แล้วถ่ายใหม่',
-  bad: 'อ่านใบหน้าไม่ได้ กรุณาถ่ายใหม่',
-};
+const FACE_ERR = { none: 'face_none', many: 'face_many', small: 'face_small', bad: 'face_bad' };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 async function searchFace(src) {
@@ -669,7 +982,7 @@ async function searchFace(src) {
     waitingModel = true; showPrep();
     await prepareScanner();
     waitingModel = false;
-    status('กำลังอ่านใบหน้าจากเซลฟี่…');
+    status(() => t('reading'));
     await nextFrame();
     frames = Array.isArray(src) ? src : [src instanceof HTMLCanvasElement ? src : await toCanvas(src)];
     const opt = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 3 });
@@ -683,7 +996,7 @@ async function searchFace(src) {
       await nextFrame();
       if (i === 0 && performance.now() - t0 > 2500) break;   // เครื่องช้ามาก ใช้เฟรมเดียวพอ
     }
-    if (!good.length) { status(FACE_ERR[firstErr] || FACE_ERR.bad, true); return; }
+    if (!good.length) { const id = FACE_ERR[firstErr] || FACE_ERR.bad; status(() => t(id), true); return; }
     // ตัดเฟรมที่หน้าเพี้ยน (เบลอ/หันหนี) แล้วเฉลี่ยที่เหลือ
     const med = good.reduce((best, d) => {
       const s = good.reduce((t, e) => t + dist(d, e), 0);
@@ -696,26 +1009,24 @@ async function searchFace(src) {
     pc.getContext('2d').drawImage(crop.c, crop.b.x, crop.b.y, crop.b.width, crop.b.height, 0, 0, 104, 104);
     const preview = pc.toDataURL('image/jpeg', 0.8);
     pc.width = pc.height = 0;
-    status('กำลังค้นหารูปของคุณ…');
+    status(() => t('searching'));
     const hits = await rpc('album_face_search', { p_slug: slug, p_face: desc, p_limit: 200 });
     const { sure, maybe } = matchingPhotos(hits, all);
     $('selfImg').src = preview;
     $('self').classList.remove('hidden');
-    status(sure.length ? '' : maybe.length ? 'ยังไม่พบรูปที่ตรงชัด ๆ ลองถ่ายเซลฟี่ใหม่ หรือกดดูรูปที่อาจเป็นคุณด้านล่าง'
-      : 'ยังไม่พบรูปที่ตรงกับใบหน้านี้ ลองเซลฟี่หน้าตรง ในที่สว่าง ไม่ใส่แว่นดำ/หน้ากาก');
-    setView(sure, 'พบ ' + sure.length + ' รูปที่น่าจะเป็นคุณ', true);
+    status(sure.length ? '' : maybe.length ? () => t('maybe_only') : () => t('none_found'));
+    setView(sure, () => t('found_n', { n: sure.length }), true);
     if (maybe.length) {
-      $('maybeBtn').textContent = 'ดูรูปที่อาจเป็นคุณ (ไม่แน่ใจ) อีก ' + maybe.length + ' รูป';
+      put($('maybeBtn'), () => t('maybe_btn', { n: maybe.length }));
       $('maybeBtn').onclick = () => {
-        setView(sure.concat(maybe), 'พบ ' + sure.length + ' รูป + อาจเป็นคุณ ' + maybe.length + ' รูป', true);
+        setView(sure.concat(maybe), () => t('found_plus', { n: sure.length, m: maybe.length }), true);
         $('maybeBox').classList.add('hidden'); status('');
       };
       $('maybeBox').classList.remove('hidden');
     }
   } catch (e) {
-    status(e?.message === 'model-timeout' || e?.name === 'AbortError'
-      ? 'รอนานเกินไป ตรวจสอบอินเทอร์เน็ตแล้วกดถ่ายใหม่'
-      : 'ค้นหาด้วยใบหน้าไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
+    const id = e?.message === 'model-timeout' || e?.name === 'AbortError' ? 'too_long' : 'face_fail';
+    status(() => t(id), true);
   } finally {
     waitingModel = false;
     for (const c of frames) c.width = c.height = 0;
@@ -736,13 +1047,13 @@ function store(k, v) {
   catch (e) { return null; }
 }
 const canBuy = () => !!(SALE && SALE.ready);
-const baht = v => '฿' + Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const baht = v => '฿' + Number(v || 0).toLocaleString(NUM_LOCALE[LI_], { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 // ต้องตรงกับ shop_amount ในฐานข้อมูล: โปรเหมา bn รูป = bp ที่เหลือคิดรูปละ price
 function amountOf(n) {
   const s = SALE; if (!s || n <= 0) return 0;
   return s.bn >= 2 && s.bp != null ? Math.floor(n / s.bn) * s.bp + (n % s.bn) * s.price : n * s.price;
 }
-const priceRule = () => 'รูปละ ' + baht(SALE.price) + (SALE.bn >= 2 && SALE.bp != null ? ' · โปร ' + SALE.bn + ' รูป ' + baht(SALE.bp) : '');
+const priceRule = () => t('rule', { p: baht(SALE.price) }) + (SALE.bn >= 2 && SALE.bp != null ? t('promo', { n: SALE.bn, p: baht(SALE.bp) }) : '');
 
 function setupSale() {
   const box = $('saleBox');
@@ -750,11 +1061,11 @@ function setupSale() {
   const line = (html) => { const d = document.createElement('div'); d.innerHTML = html; box.appendChild(d); };
   const esc = t => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   if (SALE.ready) {
-    line('📸 รูปงานนี้จำหน่าย <b>' + esc(priceRule()) + '</b>');
-    line('แตะ ＋ ที่รูป → ชำระเงินด้วยการสแกน QR → เลือกรูปสลิป (ระบบอ่านแค่เลขอ้างอิง ไม่อัปโหลดรูป) → ได้รูปเต็มไม่มีลายน้ำ หลังช่างภาพตรวจยอด');
-  } else line('📸 รูปงานนี้จำหน่าย แต่ช่างภาพยังไม่เปิดชำระเงินออนไลน์');
+    line(t('sale_on', { rule: esc(priceRule()) }));
+    line(esc(t('sale_how')));
+  } else line(esc(t('sale_off')));
   if (SALE.note) line(esc(SALE.note));
-  if (SALE.contact) line('ติดต่อช่างภาพ: <b>' + esc(SALE.contact) + '</b>');
+  if (SALE.contact) line(t('contact', { c: esc(SALE.contact) }));
   box.classList.remove('hidden');
   cart = (store(CART_KEY) || []).filter(k => typeof k === 'string');
   updateCart();
@@ -780,10 +1091,10 @@ function updateCart() {
   const n = cart.length;
   $('cartBar').classList.toggle('hidden', !n || !canBuy());
   document.body.classList.toggle('has-cart', n > 0 && canBuy());
-  const sum = $('cartSum'); sum.textContent = '🛒 ' + n + ' รูป · ' + baht(amountOf(n));
+  const sum = $('cartSum'); sum.textContent = t('cart_sum', { n, amt: baht(amountOf(n)) });
   if (SALE && SALE.bn >= 2 && SALE.bp != null && n % SALE.bn) {
     const s = document.createElement('small');
-    s.textContent = 'เพิ่มอีก ' + (SALE.bn - n % SALE.bn) + ' รูป ได้ราคาโปร ' + SALE.bn + ' รูป ' + baht(SALE.bp);
+    s.textContent = t('promo_more', { k: SALE.bn - n % SALE.bn, n: SALE.bn, p: baht(SALE.bp) });
     sum.appendChild(s);
   }
   for (const b of $('grid').children) { const p = view[+b.dataset.i]; if (p) markCard(b, p); }
@@ -794,7 +1105,7 @@ function syncLbCart() {
   const btn = $('lbCart'), p = view[cur];
   const show = !!($('lb').open && buyable(p) && canBuy());
   btn.classList.toggle('hidden', !show);
-  if (show) btn.textContent = cart.includes(p.k) ? '✓ อยู่ในตะกร้า (แตะเพื่อเอาออก)' : '🛒 ใส่ตะกร้า';
+  if (show) btn.textContent = cart.includes(p.k) ? t('in_cart') : t('add_cart');
 }
 
 // ---------- พร้อมเพย์ (EMVCo QR) ใส่ยอดเงินให้อัตโนมัติ ----------
@@ -850,6 +1161,10 @@ function slipRef(q) {
   const bank = sub.get('01');
   return { ref, bank: /^[0-9]{3}$/.test(bank || '') ? bank : null };
 }
+const BANKS_EN = { '002': 'Bangkok Bank', '004': 'KBank', '006': 'Krungthai', '011': 'ttb', '014': 'SCB', '022': 'CIMB Thai',
+  '024': 'UOB', '025': 'Krungsri', '030': 'GSB', '033': 'GH Bank', '034': 'BAAC', '066': 'Islamic Bank', '067': 'TISCO',
+  '069': 'Kiatnakin Phatra', '073': 'LH Bank' };
+const bankName = c => (LANG === 'th' ? BANKS : BANKS_EN)[c] || t('bank_code', { c });
 const BANKS = { '002': 'กรุงเทพ', '004': 'กสิกรไทย', '006': 'กรุงไทย', '011': 'ทีทีบี', '014': 'ไทยพาณิชย์', '022': 'ซีไอเอ็มบี',
   '024': 'ยูโอบี', '025': 'กรุงศรี', '030': 'ออมสิน', '033': 'ธอส.', '034': 'ธ.ก.ส.', '066': 'อิสลาม', '067': 'ทิสโก้',
   '069': 'เกียรตินาคินภัทร', '073': 'แลนด์ แอนด์ เฮ้าส์' };
@@ -876,7 +1191,7 @@ function qrPng(payload, amt, title) {
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#0a2540'; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText(title || 'PromptPay · พร้อมเพย์', W / 2, 44);
+  g.fillText(title || t('qr_title'), W / 2, 44);
   g.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, 56 + r * cell, cell, cell);
   g.font = 'bold 40px system-ui, sans-serif';
@@ -890,22 +1205,22 @@ function renderCo() {
     const p = byKey.get(k); if (!p) continue;
     const d = document.createElement('div'); d.className = 'it';
     const img = document.createElement('img'); img.src = pic(p, 480); img.alt = p.n || ''; img.loading = 'lazy';
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.dataset.k = k; x.setAttribute('aria-label', 'เอาออก');
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.dataset.k = k; x.setAttribute('aria-label', t('remove'));
     d.append(img, x); items.appendChild(d);
   }
   const amt = amountOf(cart.length);
-  $('coCount').textContent = cart.length + ' รูป · ' + priceRule();
-  $('coAmt').textContent = 'ยอดชำระ ' + baht(amt);
-  $('coRule').textContent = 'ได้รูปเต็ม ไม่มีลายน้ำ ดาวน์โหลดได้ที่หน้านี้หลังช่างภาพตรวจยอดเงิน';
+  $('coCount').textContent = t('co_count', { n: cart.length, rule: priceRule() });
+  $('coAmt').textContent = t('co_amt', { amt: baht(amt) });
+  $('coRule').textContent = t('co_rule');
   if (!cart.length) { $('co').close(); return; }
   renderPay(amt);
 }
 let payToken = 0;
 async function renderPay(amt) {
-  const t = ++payToken, box = $('coPay');
+  const tok = ++payToken, box = $('coPay');
   const wrap = document.createElement('div'); wrap.className = 'qr';
-  const head = document.createElement('div'); head.style.fontWeight = '700'; head.textContent = 'สแกนจ่ายด้วยแอปธนาคาร';
-  const img = document.createElement('img'); img.alt = 'QR ชำระเงิน';
+  const head = document.createElement('div'); head.style.fontWeight = '700'; head.textContent = t('pay_head');
+  const img = document.createElement('img'); img.alt = t('pay_alt');
   const info = document.createElement('div'); info.style.fontSize = '14px';
   wrap.append(head, img, info);
   let payload = ppPayload(SALE.pp, amt), fixed = !!payload;
@@ -915,15 +1230,15 @@ async function renderPay(amt) {
       const x = payWithAmount(qrText, amt);
       if (x) { payload = x.q; fixed = x.fixed; }
     }
-    if (payload) { await loadQrLib(); img.src = qrPng(payload, amt, fixed ? '' : 'สแกนจ่าย · กรอกยอดเอง'); }
+    if (payload) { await loadQrLib(); img.src = qrPng(payload, amt, fixed ? '' : t('qr_manual')); }
   } catch (e) { img.removeAttribute('src'); }
-  if (t !== payToken) return;
+  if (tok !== payToken) return;
   if (!img.getAttribute('src')) img.remove();
-  info.textContent = (SALE.acc ? 'ชื่อบัญชี ' + SALE.acc : '') + (SALE.pp ? (SALE.acc ? ' · ' : '') + 'พร้อมเพย์ ' + SALE.pp : '') +
-    (!fixed ? ' · โอนยอด ' + baht(amt) : '');
+  info.textContent = (SALE.acc ? t('acc', { a: SALE.acc }) : '') + (SALE.pp ? (SALE.acc ? ' · ' : '') + t('pp', { p: SALE.pp }) : '') +
+    (!fixed ? ' · ' + t('transfer', { amt: baht(amt) }) : '');
   const tips = document.createElement('div'); tips.className = 'notice'; tips.style.color = '#555';
-  tips.textContent = 'จ่ายจากมือถือเครื่องนี้: กด “บันทึก QR” (หรือกดค้างที่รูป) → เปิดแอปธนาคาร → สแกน → เลือกรูปจากอัลบั้ม';
-  const save = document.createElement('a'); save.className = 'btn'; save.textContent = '💾 บันทึก QR';
+  tips.textContent = t('pay_tips');
+  const save = document.createElement('a'); save.className = 'btn'; save.textContent = t('save_qr');
   save.style.marginTop = '8px'; save.download = 'kpc-qr-' + Math.round(amt) + '.png';
   if (img.parentNode) save.href = img.src; else save.classList.add('hidden');
   wrap.append(save, tips);
@@ -940,7 +1255,7 @@ async function openCheckout() {
   if (!$('co').open) $('co').showModal();
   $('co').scrollTop = 0;
 }
-function coStatus(m, bad) { const s = $('coStatus'); s.textContent = m || ''; s.classList.toggle('bad', !!bad); }
+function coStatus(m, bad) { const s = $('coStatus'); put(s, m); s.classList.toggle('bad', !!bad); }
 function readQr(c) {
   const g = c.getContext('2d', { willReadFrequently: true });
   const d = g.getImageData(0, 0, c.width, c.height);
@@ -952,21 +1267,21 @@ function setSlip(v) {
   const info = $('coSlipInfo'), manual = !!(v && !v.ref);
   $('coManualBox').classList.toggle('hidden', !manual);
   info.classList.remove('bad');
-  if (!v) info.textContent = 'ระบบอ่านเฉพาะเลขอ้างอิงจาก QR บนสลิปในเครื่องของคุณ รูปสลิปไม่ถูกส่งขึ้นระบบ';
-  else if (v.ref) info.textContent = '✓ อ่านสลิปแล้ว: เลขอ้างอิง ' + v.ref + (v.bank ? ' · ' + (BANKS[v.bank] || 'ธนาคารรหัส ' + v.bank) : '') + ' (รูปสลิปไม่ถูกส่งขึ้นระบบ)';
-  else { info.textContent = v.why || 'อ่าน QR บนสลิปไม่ได้ กรอกรายละเอียดการโอนด้านล่างแทน'; info.classList.add('bad'); }
+  if (!v) info.textContent = t('slip_info');
+  else if (v.ref) info.textContent = t('slip_ok', { ref: v.ref, bank: v.bank ? ' · ' + bankName(v.bank) : '' });
+  else { info.textContent = t(v.why || 'slip_bad'); info.classList.add('bad'); }
 }
 async function pickSlip() {
   const f = $('coSlip').files[0]; if (!f) return;
-  coStatus('กำลังอ่าน QR บนสลิป…');
+  coStatus(() => t('slip_reading'));
   let c = null;
   try {
     c = await toCanvas(f, 1600);
-    const t = document.createElement('canvas'), s = Math.min(1, 160 / Math.max(c.width, c.height));
-    t.width = Math.round(c.width * s); t.height = Math.round(c.height * s);
-    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
-    $('coSlipImg').src = t.toDataURL('image/jpeg', 0.7); $('coSlipImg').classList.remove('hidden');
-    $('coSlipBtn').textContent = '📎 เปลี่ยนสลิป';
+    const mini = document.createElement('canvas'), s = Math.min(1, 160 / Math.max(c.width, c.height));
+    mini.width = Math.round(c.width * s); mini.height = Math.round(c.height * s);
+    mini.getContext('2d').drawImage(c, 0, 0, mini.width, mini.height);
+    $('coSlipImg').src = mini.toDataURL('image/jpeg', 0.7); $('coSlipImg').classList.remove('hidden');
+    put($('coSlipBtn'), () => t('slip_change'));
     let data = null;
     try {
       await loadJsQr();
@@ -979,26 +1294,24 @@ async function pickSlip() {
       }
     } catch (e) { data = null; }
     const r = data && slipRef(data);
-    setSlip(r || { why: data ? 'QR ในรูปนี้ไม่ใช่ QR ของสลิปโอนเงิน กรอกรายละเอียดการโอนด้านล่างแทน' : null });
+    setSlip(r || { why: data ? 'slip_notslip' : null });
     coStatus('');
     if (!r) $('coManual').focus();
-  } catch (e) { setSlip(null); $('coSlipImg').classList.add('hidden'); coStatus('เปิดรูปสลิปไม่ได้ ลองเลือกใหม่', true); }
+  } catch (e) { setSlip(null); $('coSlipImg').classList.add('hidden'); coStatus(() => t('slip_open_fail'), true); }
   finally { if (c) c.width = c.height = 0; }
   $('coSlip').value = '';
 }
-const ORDER_ERR = { not_for_sale: 'งานนี้ปิดการขายแล้ว', bad_items: 'มีรูปในตะกร้าที่ถูกลบไปแล้ว รีเฟรชหน้าแล้วลองใหม่',
-  bad_buyer: 'กรอกชื่อและเบอร์โทรให้ครบ', too_many_orders: 'มีคำสั่งซื้อเข้ามามาก รอสักครู่แล้วลองใหม่', album_not_found: 'ไม่พบอัลบั้มนี้ หรือหมดอายุแล้ว',
-  slip_used: 'สลิปนี้ถูกใช้ส่งคำสั่งซื้อไปแล้ว ใช้สลิปของการโอนครั้งนี้', bad_slip: 'เลขอ้างอิงบนสลิปไม่ถูกต้อง ลองเลือกรูปสลิปใหม่',
-  slip_missing: 'เลือกรูปสลิป หรือกรอกเวลาโอน · ธนาคาร · เลขท้ายบัญชี (6 ตัวอักษรขึ้นไป)' };
+const ORDER_ERR = { not_for_sale: 'oe_not_for_sale', bad_items: 'oe_bad_items', bad_buyer: 'oe_bad_buyer', too_many_orders: 'oe_too_many',
+  album_not_found: 'oe_album', slip_used: 'oe_slip_used', bad_slip: 'oe_bad_slip', slip_missing: 'oe_slip_missing' };
 async function sendOrder() {
   const name = $('coName').value.trim(), contact = $('coContact').value.trim();
-  if (!name) return coStatus('กรอกชื่อก่อน', true);
-  if (contact.length < 3) return coStatus('กรอกเบอร์โทรหรือ LINE ID ไว้ติดต่อกลับ', true);
-  if (!slip) return coStatus('เลือกรูปสลิปโอนเงินก่อนส่งคำสั่งซื้อ', true);
+  if (!name) return coStatus(() => t('need_name'), true);
+  if (contact.length < 3) return coStatus(() => t('need_contact'), true);
+  if (!slip) return coStatus(() => t('need_slip'), true);
   const text = slip.ref ? null : $('coManual').value.trim();
-  if (!slip.ref && (!text || text.length < 6)) { $('coManual').focus(); return coStatus(ORDER_ERR.slip_missing, true); }
+  if (!slip.ref && (!text || text.length < 6)) { $('coManual').focus(); return coStatus(() => t(ORDER_ERR.slip_missing), true); }
   const btn = $('coSend'); btn.disabled = true;
-  coStatus('กำลังส่งคำสั่งซื้อ…');
+  coStatus(() => t('sending'));
   try {
     const n = cart.length, o = await rpc('order_create', { p_slug: slug, p_keys: cart, p_name: name, p_contact: contact });
     // ส่งแค่เลขอ้างอิง/ข้อความ ไม่ส่งรูปสลิป
@@ -1006,19 +1319,20 @@ async function sendOrder() {
     orders = [{ token: o.token, code: o.code }].concat(store(ORD_KEY) || []).slice(0, 20);
     store(ORD_KEY, orders);
     store(BUYER_KEY, { name, contact });
-    const diff = Math.abs(o.amount - amountOf(n)) > 0.009 ? ' (ยอดที่ระบบคำนวณ ' + baht(o.amount) + ')' : '';
-    cart = []; setSlip(null); $('coManual').value = ''; $('coSlipImg').classList.add('hidden'); $('coSlipBtn').textContent = '📎 เลือกรูปสลิปโอนเงิน';
+    const isDiff = Math.abs(o.amount - amountOf(n)) > 0.009, code = o.code, total = o.amount;
+    cart = []; setSlip(null); $('coManual').value = ''; $('coSlipImg').classList.add('hidden'); put($('coSlipBtn'), () => t('slip_pick'));
     $('co').close(); updateCart();
-    orderMsg = '✅ ส่งคำสั่งซื้อ #' + o.code + ' แล้ว' + diff + ' · รอช่างภาพตรวจยอดเงิน แล้วกลับมาดาวน์โหลดที่หน้านี้ได้เลย (เปิดลิงก์เดิมด้วยเครื่องนี้)';
+    orderMsg = () => t('order_sent', { code, diff: isDiff ? t('calc_diff', { amt: baht(total) }) : '' });
     await refreshOrders();
     $('orders').scrollIntoView({ block: 'start', behavior: 'smooth' });
   } catch (e) {
-    coStatus(ORDER_ERR[e && e.message] || 'ส่งไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
+    const id = ORDER_ERR[e && e.message] || 'send_fail';
+    coStatus(() => t(id), true);
   } finally { btn.disabled = false; }
 }
 
 // คำสั่งซื้อที่เคยส่งจากเครื่องนี้ · อนุมัติแล้ว → รูปนั้นได้ Drive id (ดูเต็ม/ดาวน์โหลดได้)
-const ST = { pending: '⏳ รอตรวจยอดเงิน', approved: '✅ อนุมัติแล้ว', rejected: '❌ ไม่อนุมัติ' };
+const ST = { pending: 'st_pending', approved: 'st_approved', rejected: 'st_rejected' };
 async function refreshOrders() {
   clearTimeout(ordTimer);
   const saved = (store(ORD_KEY) || []).filter(o => o && typeof o.token === 'string').slice(0, 20);
@@ -1028,26 +1342,26 @@ async function refreshOrders() {
   store(ORD_KEY, orders);
   let changed = false;
   const box = $('orders'); box.textContent = '';
-  if (orderMsg) { const m = document.createElement('div'); m.className = 'salebox'; m.style.margin = '0'; m.textContent = orderMsg; box.appendChild(m); }
+  if (orderMsg) { const m = document.createElement('div'); m.className = 'salebox'; m.style.margin = '0'; m.textContent = orderMsg(); box.appendChild(m); }
   res.forEach(r => {
     if (!r) return;
     const mine = [];
     for (const x of r.photos || []) { const p = byKey.get(x.k); if (p) { if (!p.d) { p.d = x.d; changed = true; } mine.push(p); } }
     const row = document.createElement('div'); row.className = 'order';
     const t = document.createElement('div');
-    t.textContent = 'คำสั่งซื้อ #' + r.code + ' · ' + r.n + ' รูป · ' + baht(r.amount);
-    const st = document.createElement('span'); st.className = 'st ' + r.status; st.textContent = ST[r.status] || r.status;
+    t.textContent = window.t('order_line', { code: r.code, n: r.n, amt: baht(r.amount) });
+    const st = document.createElement('span'); st.className = 'st ' + r.status; st.textContent = ST[r.status] ? window.t(ST[r.status]) : r.status;
     row.append(t, st);
-    if (r.note) { const n = document.createElement('div'); n.className = 'notice'; n.style.width = '100%'; n.textContent = 'หมายเหตุจากช่างภาพ: ' + r.note; row.appendChild(n); }
+    if (r.note) { const n = document.createElement('div'); n.className = 'notice'; n.style.width = '100%'; n.textContent = window.t('note', { note: r.note }); row.appendChild(n); }
     if (r.status === 'approved' && mine.length) {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = '⬇ ดู/ดาวน์โหลดรูปที่ซื้อ (' + mine.length + ')';
-      b.onclick = () => { resetScanResults(); setView(mine, 'รูปที่ซื้อแล้ว ' + mine.length + ' รูป · แตะรูปเพื่อดาวน์โหลด', true); $('bar').scrollIntoView({ block: 'start' }); };
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = window.t('dl_bought', { n: mine.length });
+      b.onclick = () => { resetScanResults(); setView(mine, () => window.t('bought_view', { n: mine.length }), true); $('bar').scrollIntoView({ block: 'start' }); };
       row.appendChild(b);
     }
     box.appendChild(row);
   });
   box.classList.toggle('hidden', !box.children.length);
-  if (changed) { updateCart(); if (view.length) { const n = shown; $('grid').textContent = ''; shown = 0; while (shown < n) renderMore(); } }
+  if (changed) { updateCart(); redrawGrid(); }
   if (res.some(r => r && r.status === 'pending')) ordTimer = setTimeout(() => { if (!document.hidden) refreshOrders(); else ordTimer = 0; }, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !ordTimer && orders.length) refreshOrders(); });
@@ -1104,12 +1418,32 @@ $('close').onclick = () => $('lb').close();
 $('share').onclick = async () => {
   const p = view[cur]; if (!p) return;
   const url = download(p.d);
-  try { if (navigator.share) await navigator.share({ title: p.n || 'รูป', url }); else { await navigator.clipboard.writeText(url); $('share').textContent = 'คัดลอกลิงก์แล้ว'; setTimeout(() => { $('share').textContent = 'แชร์'; }, 1500); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: p.n || t('photo'), url }); else { await navigator.clipboard.writeText(url); $('share').textContent = t('link_copied'); setTimeout(() => { $('share').textContent = t('share'); }, 1500); } } catch (e) {}
 };
 document.addEventListener('keydown', e => { if (!$('lb').open) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 let tx = null;
 $('lb').addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
 $('lb').addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); });
+function redrawGrid() { if (!view.length) return; const n = shown; $('grid').textContent = ''; shown = 0; while (shown < n) renderMore(); }
+// เปลี่ยนภาษาแล้ววาดส่วนที่สร้างจากโค้ดใหม่ (ไม่ต้องโหลดหน้าใหม่ ผลค้นหา/ตะกร้ายังอยู่)
+function rerender() {
+  if (album) header();
+  if (SALE) setupSale();
+  redrawGrid();
+  if ($('perm').open && permMode) showPerm(permMode);
+  setSlip(slip);
+  showPrep();
+  if (orders.length) refreshOrders();
+}
+for (const sel of document.querySelectorAll('select.lang')) {
+  LANGS.forEach((l, i) => sel.add(new Option(LANG_NAME[i], l)));
+  sel.onchange = () => setLang(sel.value);
+}
+applyStatic();
+put($('title'), () => t('title_default'));
+put($('sub'), () => t('loading'));
+put($('coSlipBtn'), () => t('slip_pick'));
+setSlip(null);
 load();
 </script>
 </body>
