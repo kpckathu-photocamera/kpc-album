@@ -68,6 +68,16 @@
     justify-content: center; background: #0b0910; }
   .lb .name { width: 100%; text-align: center; color: var(--muted); font-size: 13px; }
   footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px 16px 30px; }
+  .cam { position: relative; display: flex; flex-direction: column; height: 100%; }
+  .cam video { flex: 1; min-height: 0; width: 100%; object-fit: cover; background: #000; }
+  .cam video.mirror { transform: scaleX(-1); }
+  .cam .oval { position: absolute; left: 50%; top: 42%; width: min(62vw, 300px); aspect-ratio: 3 / 4;
+    transform: translate(-50%, -50%); border: 3px dashed rgba(255,255,255,.75); border-radius: 50%; pointer-events: none; }
+  .cam .hint { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 12px; right: 12px; text-align: center;
+    font-weight: 600; text-shadow: 0 1px 4px #000; }
+  .cam .tools { display: flex; justify-content: space-around; align-items: center; gap: 8px;
+    padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); background: #0b0910; }
+  .cam .shutter { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 5px solid var(--accent); padding: 0; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -88,8 +98,10 @@
         <span>ยินยอมให้ใช้ภาพใบหน้าของฉันเพื่อค้นหารูปในงานนี้ ภาพเซลฟี่ประมวลผลบนเครื่องของคุณ
           ส่งไปเทียบเฉพาะค่าตัวเลขของใบหน้าและไม่มีการบันทึก</span></label>
       <div class="row">
-        <button type="button" id="selfieBtn" disabled>📷 ค้นหาด้วยเซลฟี่</button>
+        <button type="button" id="selfieBtn" disabled>📷 ถ่ายเซลฟี่เพื่อค้นหา</button>
+        <button type="button" class="ghost" id="pickBtn" disabled>🖼 เลือกรูปในเครื่อง</button>
         <input type="file" id="selfieFile" accept="image/*" capture="user" class="hidden">
+        <input type="file" id="pickFile" accept="image/*" class="hidden">
       </div>
     </div>
     <div class="status" id="status"></div>
@@ -120,6 +132,19 @@
       <a class="btn" id="dl" target="_blank" rel="noopener">⬇ ดาวน์โหลด</a>
       <button type="button" class="ghost" id="share">แชร์</button>
       <button type="button" class="ghost" id="close">ปิด</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="cam">
+  <div class="cam">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <div class="oval"></div>
+    <div class="hint">ให้หน้าอยู่ในกรอบ ในที่สว่าง แล้วกดปุ่มถ่าย</div>
+    <div class="tools">
+      <button type="button" class="ghost" id="camCancel">ยกเลิก</button>
+      <button type="button" class="shutter" id="camShot" aria-label="ถ่ายรูป"></button>
+      <button type="button" class="ghost" id="camFlip">สลับกล้อง</button>
     </div>
   </div>
 </dialog>
@@ -262,14 +287,55 @@ async function toCanvas(file) {
   return c;
 }
 
-async function searchFace(file) {
+// ---------- กล้องเซลฟี่ในหน้าเว็บ (ไม่พึ่งแอปกล้อง/แกลเลอรี่ของเครื่อง) ----------
+let camStream = null, camFacing = 'user';
+function stopStream() { if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; $('camVideo').srcObject = null; }
+function closeCamera() { stopStream(); if ($('cam').open) $('cam').close(); }
+async function startStream() {
+  stopStream();
+  camStream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: camFacing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+  const v = $('camVideo');
+  v.srcObject = camStream;
+  v.classList.toggle('mirror', camFacing === 'user');
+  await v.play().catch(() => {});
+}
+async function openCamera() {
+  status('');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return cameraFallback('');
+  camFacing = 'user';
+  try { await startStream(); if (!$('cam').open) $('cam').showModal(); }
+  catch (e) {
+    closeCamera();
+    cameraFallback(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+      ? 'เปิดกล้องไม่ได้เพราะยังไม่ได้อนุญาต — กดอนุญาตใช้กล้องแล้วลองใหม่ หรือกด "เลือกรูปในเครื่อง"'
+      : '');
+  }
+}
+// เบราว์เซอร์ที่เปิดกล้องในหน้าเว็บไม่ได้ (เช่นเบราว์เซอร์ในแอปแชตบางตัว) → ใช้กล้องของเครื่องแทน
+function cameraFallback(msg) {
+  status(msg || 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ถ้าเปิดจาก LINE/Facebook ให้กด "เปิดในเบราว์เซอร์" (Chrome/Safari) หรือกด "เลือกรูปในเครื่อง"', true);
+  if (!msg) $('selfieFile').click();
+}
+function snap() {
+  const v = $('camVideo');
+  if (!v.videoWidth) return;
+  const s = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  closeCamera();
+  searchFace(c);
+}
+
+async function searchFace(src) {
   const btn = $('selfieBtn');
-  btn.disabled = true;
+  btn.disabled = true; $('pickBtn').disabled = true;
   try {
     status('กำลังเตรียมระบบจดจำใบหน้า (ครั้งแรกโหลดราว 13 MB)…');
     await loadFaceApi();
     status('กำลังอ่านใบหน้าจากเซลฟี่…');
-    const c = await toCanvas(file);
+    const c = src instanceof HTMLCanvasElement ? src : await toCanvas(src);
     const faces = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4, maxResults: 10 }))
       .withFaceLandmarks().withFaceDescriptors();
     if (!faces.length) { status('ไม่เจอใบหน้าในรูป ลองถ่ายใหม่ให้เห็นหน้าชัด ๆ ในที่สว่าง', true); return; }
@@ -289,8 +355,8 @@ async function searchFace(file) {
   } catch (e) {
     status('ค้นหาด้วยใบหน้าไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่', true);
   } finally {
-    btn.disabled = !$('consent').checked;
-    $('selfieFile').value = '';
+    btn.disabled = $('pickBtn').disabled = !$('consent').checked;
+    $('selfieFile').value = ''; $('pickFile').value = '';
   }
 }
 
@@ -314,9 +380,19 @@ $('grid').addEventListener('click', e => { const b = e.target.closest('.ph'); if
 $('more').onclick = renderMore;
 $('clear').onclick = () => { $('bib').value = ''; showAll(); };
 $('bibForm').onsubmit = e => { e.preventDefault(); $('bib').blur(); searchBib($('bib').value); };
-$('consent').onchange = () => { $('selfieBtn').disabled = !$('consent').checked; };
-$('selfieBtn').onclick = () => { if ($('consent').checked) { loadFaceApi().catch(() => {}); $('selfieFile').click(); } };
+$('consent').onchange = () => { $('selfieBtn').disabled = $('pickBtn').disabled = !$('consent').checked; };
+$('selfieBtn').onclick = () => { if ($('consent').checked) { loadFaceApi().catch(() => {}); openCamera(); } };
+$('pickBtn').onclick = () => { if ($('consent').checked) { loadFaceApi().catch(() => {}); $('pickFile').click(); } };
 $('selfieFile').onchange = () => { const f = $('selfieFile').files[0]; if (f) searchFace(f); };
+$('pickFile').onchange = () => { const f = $('pickFile').files[0]; if (f) searchFace(f); };
+$('camShot').onclick = snap;
+$('camCancel').onclick = closeCamera;
+$('camFlip').onclick = async () => {
+  camFacing = camFacing === 'user' ? 'environment' : 'user';
+  try { await startStream(); } catch (e) { camFacing = camFacing === 'user' ? 'environment' : 'user'; await startStream().catch(closeCamera); }
+};
+$('cam').addEventListener('close', stopStream);
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeCamera(); });
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('close').onclick = () => $('lb').close();
