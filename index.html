@@ -78,6 +78,39 @@
   .cam .tools { display: flex; justify-content: space-around; align-items: center; gap: 8px;
     padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); background: #0b0910; }
   .cam .shutter { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 5px solid var(--accent); padding: 0; }
+  /* หน้าแนะนำการอนุญาตกล้อง */
+  dialog.sheet { background: var(--bg); color: var(--text); }
+  dialog.sheet::backdrop { background: rgba(0,0,0,.85); }
+  .perm { max-width: 460px; margin: 0 auto; min-height: 100%; display: grid; gap: 14px; align-content: center;
+    padding: calc(22px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom)); }
+  .perm .pico { font-size: 46px; text-align: center; line-height: 1; }
+  .perm h2 { margin: 0; font-size: 21px; line-height: 1.3; text-align: center; }
+  .perm p { margin: 0; color: var(--muted); text-align: center; font-size: 15px; }
+  .perm p.note { font-size: 13px; }
+  .perm b { color: #fff; }
+  .mock { background: #fff; color: #202124; border-radius: 16px; padding: 14px 14px 12px; font-size: 14px;
+    box-shadow: 0 10px 34px rgba(0,0,0,.55); }
+  .mock .site { font-weight: 700; word-break: break-all; }
+  .mock .ask { color: #444; margin-top: 2px; }
+  .mock .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .mock .opt { border-radius: 10px; padding: 9px 6px; text-align: center; font-weight: 700; background: #ececf1; color: #777; }
+  .mock .opt.yes { background: #1a73e8; color: #fff; position: relative; animation: ring 1.3s ease-out infinite; }
+  .mock .opt.yes::after { content: '👆'; position: absolute; right: -4px; bottom: -18px; font-size: 26px; }
+  @keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(155,92,240,.95); } 100% { box-shadow: 0 0 0 14px rgba(155,92,240,0); } }
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 8px; }
+  .steps li { counter-increment: s; position: relative; background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 12px 10px 46px; font-size: 15px; }
+  .steps li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--accent2); color: #fff; font-weight: 700; font-size: 14px; line-height: 24px; text-align: center; }
+  .k { display: inline-block; min-width: 1.6em; text-align: center; border: 1px solid #4a4060; background: #2a2338;
+    border-radius: 6px; padding: 0 6px; font-weight: 700; color: #fff; }
+  .perm details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
+  .perm summary { cursor: pointer; color: var(--text); font-weight: 600; }
+  .perm details .steps { margin-top: 10px; }
+  .pbtns { display: grid; gap: 8px; }
+  .pbtns button { width: 100%; padding: 13px 16px; flex-direction: column; gap: 2px; }
+  dialog.sheet { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .pbtns small { display: block; font-weight: 400; font-size: 12px; opacity: .8; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -149,6 +182,10 @@
   </div>
 </dialog>
 
+<dialog id="perm" class="sheet" aria-labelledby="permTitle">
+  <div class="perm" id="permBox"></div>
+</dialog>
+
 <script>
 'use strict';
 const SUPABASE_URL = 'https://jyhqjhherpmenlwuodtj.supabase.co';
@@ -195,6 +232,9 @@ async function load() {
   $('search').classList.toggle('hidden', !anyBib && !album.face);
   $('bibForm').classList.toggle('hidden', !anyBib);
   $('selfieBox').classList.toggle('hidden', !album.face);
+  let resume = false; try { resume = sessionStorage.getItem('kpcResume') === '1'; sessionStorage.removeItem('kpcResume'); } catch (e) {}
+  if (resume && album.face) setTimeout(() => { $('selfieBox').scrollIntoView({ block: 'center' });
+    status('รีเฟรชแล้ว ติ๊กยินยอม แล้วกด "📷 ถ่ายเซลฟี่เพื่อค้นหา" อีกครั้งได้เลย'); }, 300);
   if (album.drive) { $('driveLink').href = album.drive; $('driveLine').classList.remove('hidden'); }
   const q = new URLSearchParams(location.search).get('bib');
   if (q && anyBib) { $('bib').value = q; searchBib(q); } else showAll();
@@ -300,23 +340,171 @@ async function startStream() {
   v.classList.toggle('mirror', camFacing === 'user');
   await v.play().catch(() => {});
 }
+// ---------- ขออนุญาตกล้องแบบมีคำแนะนำทีละขั้น ----------
+const UA = navigator.userAgent || '';
+const ENV = (() => {
+  const ios = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(UA);
+  const app = /\bLine\//i.test(UA) ? 'line'
+    : /FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(UA) ? 'facebook'
+    : /Instagram/i.test(UA) ? 'instagram'
+    : /musical_ly|TikTok|Bytedance/i.test(UA) ? 'tiktok'
+    : (android && /; wv\)/.test(UA)) ? 'webview' : '';
+  const br = /SamsungBrowser/i.test(UA) ? 'Samsung Internet'
+    : /CriOS/i.test(UA) ? 'Chrome' : /FxiOS|Firefox/i.test(UA) ? 'Firefox'
+    : /EdgA|EdgiOS|Edg\//i.test(UA) ? 'Edge' : /OPR|OPiOS|Opera/i.test(UA) ? 'Opera'
+    : (ios && /Safari/i.test(UA)) ? 'Safari' : /Chrome/i.test(UA) ? 'Chrome' : 'เบราว์เซอร์';
+  return { ios, android, app, br, safari: br === 'Safari' };
+})();
+const APP_NAME = { line: 'LINE', facebook: 'Facebook / Messenger', instagram: 'Instagram', tiktok: 'TikTok', webview: 'แอปที่เปิดลิงก์นี้' };
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+let permMode = '', permToken = 0, permTries = 0, permStatus = null;
+
+async function camPerm() {
+  try { if (!permStatus) { permStatus = await navigator.permissions.query({ name: 'camera' });
+      permStatus.onchange = () => { if (permStatus.state === 'granted' && $('perm').open && permMode !== 'wait') requestCam(); }; }
+    return permStatus.state; } catch (e) { return ''; }
+}
 async function openCamera() {
   status('');
-  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return cameraFallback('');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return showPerm(ENV.app ? 'inapp' : 'nosupport');
+  permTries = 0;
+  const st = await camPerm();
+  if (st === 'denied') return showPerm(ENV.app ? 'inapp' : 'blocked');
+  if (st === 'granted' || store.get('kpcCamOK') === '1') return requestCam();
+  showPerm('ask');   // ยังไม่เคยอนุญาต → อธิบายก่อนว่าจะมีหน้าต่างถาม ให้กด "อนุญาต"
+}
+async function requestCam() {
+  const token = ++permToken;
   camFacing = 'user';
-  try { await startStream(); if (!$('cam').open) $('cam').showModal(); }
-  catch (e) {
-    closeCamera();
-    cameraFallback(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-      ? 'เปิดกล้องไม่ได้เพราะยังไม่ได้อนุญาต — กดอนุญาตใช้กล้องแล้วลองใหม่ หรือกด "เลือกรูปในเครื่อง"'
-      : '');
+  const waitT = setTimeout(() => { if (token === permToken) showPerm('wait'); }, 350);
+  try {
+    await startStream();
+    clearTimeout(waitT);
+    if (token !== permToken) { stopStream(); return; }   // ผู้ใช้กดยกเลิกไปแล้ว
+    store.set('kpcCamOK', '1');
+    closePerm();
+    if (!$('cam').open) $('cam').showModal();
+  } catch (e) {
+    clearTimeout(waitT);
+    stopStream();
+    if (token !== permToken) return;
+    permTries++;
+    const n = (e && e.name) || '';
+    if (/NotAllowed|Security|PermissionDenied/.test(n)) { store.set('kpcCamOK', null); showPerm(ENV.app ? 'inapp' : 'blocked'); }
+    else if (/NotReadable|TrackStart|Abort/.test(n)) showPerm('busy');
+    else if (/NotFound|DevicesNotFound|Overconstrained/.test(n)) showPerm('nocam');
+    else showPerm(ENV.app ? 'inapp' : 'nosupport');
   }
 }
-// เบราว์เซอร์ที่เปิดกล้องในหน้าเว็บไม่ได้ (เช่นเบราว์เซอร์ในแอปแชตบางตัว) → ใช้กล้องของเครื่องแทน
-function cameraFallback(msg) {
-  status(msg || 'เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้ ถ้าเปิดจาก LINE/Facebook ให้กด "เปิดในเบราว์เซอร์" (Chrome/Safari) หรือกด "เลือกรูปในเครื่อง"', true);
-  if (!msg) $('selfieFile').click();
+function closePerm() { permToken++; permMode = ''; if ($('perm').open) $('perm').close(); }
+function nativeCam() { closePerm(); $('selfieFile').click(); }
+function pickPhoto() { closePerm(); $('pickFile').click(); }
+function reloadPage() { try { sessionStorage.setItem('kpcResume', '1'); } catch (e) {} location.reload(); }
+function openExternal() {
+  if (ENV.app === 'line') { const u = new URL(location.href); u.searchParams.set('openExternalBrowser', '1'); location.href = u.toString(); return; }
+  if (ENV.android) location.href = 'intent://' + location.host + location.pathname + location.search +
+    '#Intent;scheme=https;package=com.android.chrome;end';
 }
+async function copyLink(btn) {
+  try { await navigator.clipboard.writeText(location.href); btn.textContent = '✅ คัดลอกแล้ว — ไปวางในช่องลิงก์ของ ' + (ENV.ios ? 'Safari' : 'Chrome'); }
+  catch (e) { prompt('คัดลอกลิงก์นี้ไปเปิดใน ' + (ENV.ios ? 'Safari' : 'Chrome'), location.href); }
+}
+
+const MOCK = () => '<div class="mock" aria-hidden="true"><div class="site">' + location.host + '</div>' +
+  '<div class="ask">ต้องการใช้กล้องของคุณ</div><div class="opts">' +
+  (ENV.ios ? '<div class="opt">ไม่อนุญาต</div><div class="opt yes">อนุญาต</div>'
+           : '<div class="opt yes">อนุญาต</div><div class="opt">ไม่อนุญาต</div>') + '</div></div>' +
+  '<p class="note">หน้าต่างจริงอาจหน้าตาต่างไปเล็กน้อย ถ้ามีหลายตัวเลือก ให้เลือกอันที่มีคำว่า <b>อนุญาต</b> หรือ <b>ขณะเข้าชมเว็บไซต์</b> (Allow) · อย่ากด <b>ไม่อนุญาต</b> หรือกากบาท</p>';
+const LI = a => '<ol class="steps">' + a.map(s => '<li>' + s + '</li>').join('') + '</ol>';
+
+function blockedSteps() {
+  if (ENV.ios && ENV.safari) return LI([
+    'แตะปุ่ม <span class="k">aA</span> หรือ <span class="k">☰</span> ทางซ้ายของช่องลิงก์ (ด้านบนหรือด้านล่างจอ)',
+    'แตะ <b>การตั้งค่าเว็บไซต์</b> (Website Settings)',
+    'แตะ <b>กล้อง</b> → เลือก <b>อนุญาต</b> แล้วกดปุ่ม <b>ลองอีกครั้ง</b> ด้านล่าง']) +
+    '<details><summary>ถ้าไม่มีเมนูนี้ หรือทำแล้วยังไม่ได้</summary>' + LI([
+    'ออกไปเปิดแอป <b>ตั้งค่า</b> ของ iPhone',
+    'แตะ <b>Safari</b> (iOS 18 ขึ้นไป: แตะ <b>แอป</b> ก่อน แล้วค่อยแตะ <b>Safari</b>)',
+    'แตะ <b>กล้อง</b> → เลือก <b>ถาม</b> หรือ <b>อนุญาต</b> แล้วกลับมากด <b>รีเฟรชหน้า</b>']) + '</details>';
+  if (ENV.ios) return LI([
+    'ออกไปเปิดแอป <b>ตั้งค่า</b> ของ iPhone',
+    'เลื่อนลงหา <b>' + ENV.br + '</b> แล้วแตะ',
+    'เปิดสวิตช์ <b>กล้อง</b> แล้วกลับมากด <b>รีเฟรชหน้า</b>']);
+  if (ENV.android) return LI([
+    'แตะไอคอน <span class="k">🔒</span> หรือ <span class="k">⚙</span> ทางซ้ายของช่องลิงก์ (ด้านบนหรือด้านล่างจอ)',
+    'หาคำว่า <b>กล้อง</b> (อาจอยู่ใต้หัวข้อ <b>สิทธิ์</b> หรือ <b>การอนุญาต</b>)',
+    'เปิดสวิตช์หรือเลือก <b>อนุญาต</b> แล้วกดปุ่ม <b>ลองอีกครั้ง</b> ด้านล่าง']) +
+    '<details><summary>ถ้าไม่มีคำว่ากล้องให้เลือก หรือทำแล้วยังไม่ได้</summary>' + LI([
+    'ออกไปเปิดแอป <b>ตั้งค่า</b> ของมือถือ → <b>แอปพลิเคชัน</b> (หรือ แอป)',
+    'แตะ <b>' + ENV.br + '</b> → <b>การอนุญาต</b> (หรือ สิทธิ์) → <b>กล้อง</b>',
+    'เลือก <b>อนุญาตขณะใช้แอปเท่านั้น</b> แล้วกลับมากด <b>รีเฟรชหน้า</b>']) + '</details>';
+  return LI(['แตะไอคอน <span class="k">🔒</span> ทางซ้ายของช่องลิงก์', 'ตั้ง <b>กล้อง</b> เป็น <b>อนุญาต</b>', 'กด <b>รีเฟรชหน้า</b>']);
+}
+
+function showPerm(mode) {
+  permMode = mode;
+  const app = APP_NAME[ENV.app] || '';
+  const B = (id, label, cls, sub) => '<button type="button" data-a="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
+  const NATIVE = B('native', '📸 ถ่ายด้วยแอปกล้องของมือถือแทน', 'ghost', 'ไม่ต้องตั้งค่าอะไร · ถ้ามีให้เลือก ให้แตะ "กล้อง"');
+  const PICK = B('pick', '🖼 เลือกรูปที่มีอยู่ในเครื่อง', 'ghost');
+  const CANCEL = B('cancel', 'ยกเลิก', 'ghost');
+  let h = '';
+  if (mode === 'ask') h = '<div class="pico">📷</div><h2 id="permTitle">ขออนุญาตใช้กล้องก่อนนะครับ</h2>' +
+    '<p>กดปุ่มด้านล่าง แล้วจะมีหน้าต่างถามแบบนี้เด้งขึ้นมา ให้กด <b>อนุญาต</b></p>' + MOCK() +
+    '<p class="note">ภาพจากกล้องใช้ค้นหาบนเครื่องนี้เท่านั้น ไม่มีการบันทึกหรือส่งรูปออกไป</p>' +
+    '<div class="pbtns">' + B('go', 'เข้าใจแล้ว เปิดกล้อง') + NATIVE + CANCEL + '</div>';
+  else if (mode === 'wait') h = '<div class="pico">👆</div><h2 id="permTitle">กด “อนุญาต” ที่หน้าต่างที่เด้งขึ้นมา</h2>' + MOCK() +
+    '<p class="note">ถ้าไม่เห็นหน้าต่าง ลองดูด้านบนหรือด้านล่างของจอ</p>' +
+    '<div class="pbtns">' + B('blocked', 'ไม่เห็นหน้าต่างถาม / เผลอกดไม่อนุญาต', 'ghost') + CANCEL + '</div>';
+  else if (mode === 'blocked') h = '<div class="pico">🔒</div><h2 id="permTitle">กล้องยังไม่ได้รับอนุญาต</h2>' +
+    '<p>เปิดสิทธิ์คืนได้ใน 1 นาที ทำตามนี้ใน <b>' + ENV.br + '</b></p>' + blockedSteps() +
+    '<div class="pbtns">' + B('go', 'ตั้งค่าแล้ว ลองอีกครั้ง') + NATIVE +
+    (permTries > 0 || ENV.ios ? B('reload', '🔄 รีเฟรชหน้า', 'ghost', 'ถ้าตั้งค่าแล้วยังเปิดไม่ได้') : '') + PICK + CANCEL + '</div>';
+  else if (mode === 'inapp') h = '<div class="pico">🌐</div><h2 id="permTitle">เปิดกล้องใน ' + app + ' ไม่ได้</h2>' +
+    '<p>' + app + ' ไม่ให้หน้าเว็บใช้กล้อง ให้เปิดหน้านี้ใน <b>' + (ENV.ios ? 'Safari' : 'Chrome') + '</b> แล้วกดถ่ายเซลฟี่อีกครั้ง หรือใช้แอปกล้องของมือถือแทน</p>' +
+    (ENV.app === 'line' || ENV.android ? '' : LI([
+      'แตะปุ่ม <span class="k">⋯</span> หรือ <span class="k">⋮</span> ที่มุมจอ',
+      'เลือก <b>เปิดในเบราว์เซอร์</b> หรือ <b>เปิดใน Safari</b> (Open in Browser)',
+      'กด <b>ถ่ายเซลฟี่เพื่อค้นหา</b> อีกครั้งในหน้าที่เปิดใหม่'])) +
+    (ENV.android ? '<details><summary>หรือให้สิทธิ์กล้องกับ ' + app + '</summary>' + LI([
+      'ออกไปเปิดแอป <b>ตั้งค่า</b> ของมือถือ → <b>แอปพลิเคชัน</b> (หรือ แอป)',
+      'แตะ <b>' + (ENV.app === 'webview' ? 'แอปที่ใช้เปิดลิงก์' : app.split(' ')[0]) + '</b> → <b>การอนุญาต</b> (หรือ สิทธิ์) → <b>กล้อง</b> → <b>อนุญาต</b>',
+      'กลับมาที่หน้านี้ แล้วกด <b>ถ่ายเซลฟี่เพื่อค้นหา</b> อีกครั้ง']) + '</details>' : '') +
+    '<div class="pbtns">' + (ENV.app === 'line' || ENV.android
+      ? B('ext', ENV.app === 'line' ? '🌐 เปิดหน้านี้ในเบราว์เซอร์ของมือถือ' : '🌐 เปิดหน้านี้ใน Chrome') : '') +
+    NATIVE + B('copy', '🔗 คัดลอกลิงก์', 'ghost') + PICK + CANCEL + '</div>';
+  else if (mode === 'busy') h = '<div class="pico">📵</div><h2 id="permTitle">กล้องกำลังถูกใช้โดยแอปอื่น</h2>' +
+    '<p>ปิดแอปกล้อง แอปวิดีโอคอล หรือแอปอื่นที่ใช้กล้องอยู่ แล้วกดลองอีกครั้ง</p>' +
+    '<div class="pbtns">' + B('go', 'ลองอีกครั้ง') + NATIVE + PICK + CANCEL + '</div>';
+  else if (mode === 'nocam') h = '<div class="pico">📷</div><h2 id="permTitle">ไม่พบกล้องในเครื่องนี้</h2>' +
+    '<p>ใช้รูปเซลฟี่ที่มีอยู่ในเครื่องแทนได้</p><div class="pbtns">' + PICK + NATIVE + CANCEL + '</div>';
+  else h = '<div class="pico">🌐</div><h2 id="permTitle">เบราว์เซอร์นี้เปิดกล้องในหน้าเว็บไม่ได้</h2>' +
+    '<p>เปิดหน้านี้ใน <b>' + (ENV.ios ? 'Safari' : 'Chrome') + '</b> หรือใช้แอปกล้องของมือถือแทน</p>' +
+    '<div class="pbtns">' + (ENV.android ? B('ext', '🌐 เปิดหน้านี้ใน Chrome') : '') + NATIVE + B('copy', '🔗 คัดลอกลิงก์', 'ghost') + PICK + CANCEL + '</div>';
+  $('permBox').innerHTML = h;
+  if (!$('perm').open) $('perm').showModal();
+  $('permBox').scrollTop = 0; $('perm').scrollTop = 0;
+}
+$('permBox').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'go') requestCam();
+  else if (a === 'native') nativeCam();
+  else if (a === 'pick') pickPhoto();
+  else if (a === 'cancel') closePerm();
+  else if (a === 'blocked') { permToken++; showPerm(ENV.app ? 'inapp' : 'blocked'); }
+  else if (a === 'reload') reloadPage();
+  else if (a === 'ext') openExternal();
+  else if (a === 'copy') copyLink(b);
+});
+$('perm').addEventListener('cancel', () => { permToken++; permMode = ''; });
+// กลับมาจากหน้าตั้งค่าแล้วอนุญาตแล้ว → เปิดกล้องให้เอง
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && $('perm').open && (permMode === 'blocked' || permMode === 'inapp'))
+    camPerm().then(s => { if (s === 'granted') requestCam(); });
+});
 function snap() {
   const v = $('camVideo');
   if (!v.videoWidth) return;
