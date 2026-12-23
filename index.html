@@ -227,10 +227,12 @@
     <label>ชื่อ-นามสกุล<input type="text" id="coName" maxlength="80" autocomplete="name"></label>
     <label>เบอร์โทร / LINE ID (ไว้ติดต่อกลับ)<input type="tel" id="coContact" maxlength="80" autocomplete="tel"></label>
     <div class="slip">
-      <button type="button" class="ghost" id="coSlipBtn">📎 แนบสลิปโอนเงิน</button>
+      <button type="button" class="ghost" id="coSlipBtn">📎 เลือกรูปสลิปโอนเงิน</button>
       <img id="coSlipImg" class="hidden" alt="สลิป">
       <input type="file" id="coSlip" accept="image/*" class="hidden">
     </div>
+    <div class="notice" id="coSlipInfo">ระบบอ่านเฉพาะเลขอ้างอิงจาก QR บนสลิปในเครื่องของคุณ รูปสลิปไม่ถูกส่งขึ้นระบบ</div>
+    <label id="coManualBox" class="hidden">อ่าน QR บนสลิปไม่ได้: พิมพ์เวลาโอน · ธนาคาร · เลขท้ายบัญชีผู้โอน 4 หลัก<input type="text" id="coManual" maxlength="160" placeholder="เช่น 14:05 กสิกร xxx-1234"></label>
     <div class="status" id="coStatus"></div>
     <button type="button" class="big" id="coSend">ส่งคำสั่งซื้อ</button>
   </div>
@@ -267,12 +269,13 @@ function matchingPhotos(hits, photos) {
 const $ = id => document.getElementById(id);
 const slug = new URLSearchParams(location.search).get('a') || '';
 let album = null, all = [], view = [], shown = 0, cur = -1, faceReady = null;
-let SALE = null, byKey = new Map(), cart = [], orders = [], ordTimer = 0, slipBlob = null, qrImg = null, orderMsg = '';
-// โหมดขาย: หน้าเว็บไม่มี Drive id → รูปตัวอย่างใส่ลายน้ำจากเซิร์ฟเวอร์ · รูปที่ซื้อแล้ว (อนุมัติ) ได้ Drive id กลับมา
-const PREVIEW = SUPABASE_URL + '/functions/v1/kpc-preview';
-const preview = (p, w) => PREVIEW + '?a=' + encodeURIComponent(slug) + '&k=' + encodeURIComponent(p.k) + '&w=' + w;
-const pic = (p, w) => p.d ? thumb(p.d, w) : preview(p, 480);
-const bigPic = p => p.d ? large(p.d) : preview(p, 1000);
+let SALE = null, byKey = new Map(), cart = [], orders = [], ordTimer = 0, slip = null, qrText = null, orderMsg = '';
+// โหมดขาย: หน้าเว็บไม่มี Drive id ของรูปจริง → ใช้รูปตัวอย่างใส่ลายน้ำ (p) ที่แอปช่างภาพทำไว้ใน Google Drive ของช่างภาพเอง
+// รูปที่ซื้อแล้ว (อนุมัติ) ได้ Drive id ของรูปจริงกลับมา · ไม่มีรูปใดผ่าน/เก็บใน Supabase
+const WAIT_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#1b2433"/><text x="100" y="92" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">กำลังเตรียม</text><text x="100" y="116" fill="#9fb0c8" font-family="sans-serif" font-size="15" text-anchor="middle">ภาพตัวอย่าง</text></svg>');
+const pic = (p, w) => p.d ? thumb(p.d, w) : p.p ? thumb(p.p, w) : WAIT_PIC;
+const bigPic = p => p.d ? large(p.d) : p.p ? large(p.p) : WAIT_PIC;
+const buyable = p => !!(p && !p.d && p.p);
 
 const thumb = (d, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(d) + '&sz=w' + w;
 const large = d => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(d) + '=w1800';
@@ -342,7 +345,7 @@ function setView(list, label, filtered) {
   $('count').textContent = label;
   // งานที่เปิดค้นหาด้วยใบหน้า ไม่มีปุ่มแสดงรูปทุกคน (ให้เห็นเฉพาะรูปของตัวเอง)
   $('clear').classList.toggle('hidden', !filtered || !!(album && album.face));
-  $('addAll').classList.toggle('hidden', !canBuy() || !list.some(p => !p.d));
+  $('addAll').classList.toggle('hidden', !canBuy() || !list.some(buyable));
   $('empty').classList.toggle('hidden', list.length > 0);
   if (!list.length) $('empty').textContent = filtered ? 'ไม่พบรูปที่ตรงกัน ลองถ่ายเซลฟี่ใหม่ให้เห็นหน้าชัด ๆ' : 'ยังไม่มีรูปในอัลบั้ม รูปใหม่จะขึ้นระหว่างงาน';
   renderMore();
@@ -360,7 +363,7 @@ function renderMore() {
     img.src = pic(p, 480);
     b.appendChild(img);
     if (p.d && SALE) { const o = document.createElement('span'); o.className = 'own'; o.textContent = '✓ ซื้อแล้ว'; b.appendChild(o); }
-    else if (canBuy()) {
+    else if (canBuy() && p.p) {
       const k = document.createElement('span'); k.className = 'pick'; k.setAttribute('role', 'checkbox');
       k.setAttribute('aria-label', 'ใส่ตะกร้า'); b.appendChild(k); markCard(b, p);
     }
@@ -724,6 +727,9 @@ async function searchFace(src) {
 // ---------- ขายรูป: ตะกร้า → สแกนจ่าย → แนบสลิป → ช่างภาพอนุมัติ → ดาวน์โหลด ----------
 const QR_JS = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 const QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
+// อ่าน QR บนสลิปในเครื่องลูกค้า (รูปสลิปไม่ถูกส่งออกจากเครื่อง)
+const JSQR_JS = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const JSQR_SRI = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx';
 const CART_KEY = 'kpcCart:' + slug, ORD_KEY = 'kpcOrders:' + slug, BUYER_KEY = 'kpcBuyer';
 function store(k, v) {
   try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); }
@@ -745,7 +751,7 @@ function setupSale() {
   const esc = t => String(t || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   if (SALE.ready) {
     line('📸 รูปงานนี้จำหน่าย <b>' + esc(priceRule()) + '</b>');
-    line('แตะ ＋ ที่รูป → ชำระเงินด้วยการสแกน QR → แนบสลิป → ได้รูปเต็มไม่มีลายน้ำ หลังช่างภาพตรวจสลิป');
+    line('แตะ ＋ ที่รูป → ชำระเงินด้วยการสแกน QR → เลือกรูปสลิป (ระบบอ่านแค่เลขอ้างอิง ไม่อัปโหลดรูป) → ได้รูปเต็มไม่มีลายน้ำ หลังช่างภาพตรวจยอด');
   } else line('📸 รูปงานนี้จำหน่าย แต่ช่างภาพยังไม่เปิดชำระเงินออนไลน์');
   if (SALE.note) line(esc(SALE.note));
   if (SALE.contact) line('ติดต่อช่างภาพ: <b>' + esc(SALE.contact) + '</b>');
@@ -762,14 +768,14 @@ function markCard(b, p) {
 }
 function toggleCart(k, on) {
   if (!canBuy()) return;
-  const p = byKey.get(k); if (!p || p.d) return;
+  const p = byKey.get(k); if (!buyable(p)) return;
   const has = cart.includes(k);
   if (on === undefined) on = !has;
   if (on && !has) cart.push(k); else if (!on && has) cart = cart.filter(x => x !== k);
   updateCart();
 }
 function updateCart() {
-  cart = cart.filter(k => byKey.has(k) && !byKey.get(k).d);
+  cart = cart.filter(k => buyable(byKey.get(k)));
   store(CART_KEY, cart);
   const n = cart.length;
   $('cartBar').classList.toggle('hidden', !n || !canBuy());
@@ -786,7 +792,7 @@ function updateCart() {
 }
 function syncLbCart() {
   const btn = $('lbCart'), p = view[cur];
-  const show = !!($('lb').open && p && !p.d && canBuy());
+  const show = !!($('lb').open && buyable(p) && canBuy());
   btn.classList.toggle('hidden', !show);
   if (show) btn.textContent = cart.includes(p.k) ? '✓ อยู่ในตะกร้า (แตะเพื่อเอาออก)' : '🛒 ใส่ตะกร้า';
 }
@@ -810,20 +816,59 @@ function ppPayload(id, amt) {
     f('53', '764') + (amt > 0 ? f('54', Number(amt).toFixed(2)) : '') + f('58', 'TH') + '6304';
   return body + crc16(body);
 }
-let qrLib = null;
-function loadQrLib() {
-  if (window.qrcode) return Promise.resolve();
-  if (qrLib) return qrLib;
-  qrLib = new Promise((ok, bad) => {
+// อ่าน/เขียนข้อมูล EMVCo แบบ แท็ก(2) ความยาว(2) ค่า
+function tlv(s) {
+  const m = new Map(); let i = 0;
+  s = String(s || '');
+  while (i < s.length) {
+    const t = s.substr(i, 2), l = s.substr(i + 2, 2);
+    if (!/^\d\d$/.test(t) || !/^\d\d$/.test(l) || i + 4 + +l > s.length) return null;
+    m.set(t, s.substr(i + 4, +l)); i += 4 + +l;
+  }
+  return m;
+}
+const tlvField = (t, v) => t + String(v.length).padStart(2, '0') + v;
+function validPay(q) {
+  q = String(q || '').trim();
+  return /^000201/.test(q) && /6304[0-9A-Fa-f]{4}$/.test(q) && crc16(q.slice(0, -4)) === q.slice(-4).toUpperCase() && !!tlv(q);
+}
+// QR รับเงินที่ช่างภาพตั้งไว้ (ข้อความ ไม่ใช่รูป) → ใส่ยอดเงินให้ เมื่อเป็นพร้อมเพย์ (29) หรือบิลเพย์เมนต์ (30)
+function payWithAmount(q, amt) {
+  q = String(q || '').trim();
+  if (!validPay(q)) return null;
+  const m = tlv(q);
+  if (!(amt > 0) || (!m.has('29') && !m.has('30'))) return { q, fixed: m.has('54') };
+  m.delete('63'); m.set('01', '12'); m.set('54', Number(amt).toFixed(2));
+  const body = [...m.keys()].sort().map(k => tlvField(k, m.get(k))).join('') + '6304';
+  return { q: body + crc16(body), fixed: true };
+}
+// สลิปธนาคารไทย: แท็ก 00 → 00=000001 · 01=รหัสธนาคาร · 02=เลขอ้างอิงรายการ
+function slipRef(q) {
+  const m = tlv(String(q || '').trim()), sub = m && m.get('00') && tlv(m.get('00'));
+  const ref = sub && sub.get('02');
+  if (!ref || !/^[A-Za-z0-9]{6,40}$/.test(ref)) return null;
+  const bank = sub.get('01');
+  return { ref, bank: /^[0-9]{3}$/.test(bank || '') ? bank : null };
+}
+const BANKS = { '002': 'กรุงเทพ', '004': 'กสิกรไทย', '006': 'กรุงไทย', '011': 'ทีทีบี', '014': 'ไทยพาณิชย์', '022': 'ซีไอเอ็มบี',
+  '024': 'ยูโอบี', '025': 'กรุงศรี', '030': 'ออมสิน', '033': 'ธอส.', '034': 'ธ.ก.ส.', '066': 'อิสลาม', '067': 'ทิสโก้',
+  '069': 'เกียรตินาคินภัทร', '073': 'แลนด์ แอนด์ เฮ้าส์' };
+const libs = {};
+function loadLib(src, sri, ready) {
+  if (ready()) return Promise.resolve();
+  if (libs[src]) return libs[src];
+  libs[src] = new Promise((ok, bad) => {
     const s = document.createElement('script');
-    s.src = QR_JS; s.integrity = QR_SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = bad;
+    s.src = src; s.integrity = sri; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = bad;
     document.head.appendChild(s);
   });
-  qrLib.catch(() => { qrLib = null; });
-  return qrLib;
+  libs[src].catch(() => { delete libs[src]; });
+  return libs[src];
 }
+const loadQrLib = () => loadLib(QR_JS, QR_SRI, () => !!window.qrcode);
+const loadJsQr = () => loadLib(JSQR_JS, JSQR_SRI, () => typeof window.jsQR === 'function');
 // รูป QR พร้อมยอดเงิน (เป็นรูปจริง กดค้างบันทึกลงเครื่องได้ แล้วเปิดแอปธนาคารสแกนจากอัลบั้ม)
-function qrPng(payload, amt) {
+function qrPng(payload, amt, title) {
   const q = qrcode(0, 'M'); q.addData(payload); q.make();
   const n = q.getModuleCount(), cell = Math.max(4, Math.floor(480 / (n + 8))), pad = cell * 4;
   const W = n * cell + pad * 2, c = document.createElement('canvas');
@@ -831,7 +876,7 @@ function qrPng(payload, amt) {
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#0a2540'; g.font = 'bold 30px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText('PromptPay · พร้อมเพย์', W / 2, 44);
+  g.fillText(title || 'PromptPay · พร้อมเพย์', W / 2, 44);
   g.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, 56 + r * cell, cell, cell);
   g.font = 'bold 40px system-ui, sans-serif';
@@ -851,7 +896,7 @@ function renderCo() {
   const amt = amountOf(cart.length);
   $('coCount').textContent = cart.length + ' รูป · ' + priceRule();
   $('coAmt').textContent = 'ยอดชำระ ' + baht(amt);
-  $('coRule').textContent = 'ได้รูปเต็ม ไม่มีลายน้ำ ดาวน์โหลดได้ที่หน้านี้หลังช่างภาพตรวจสลิป';
+  $('coRule').textContent = 'ได้รูปเต็ม ไม่มีลายน้ำ ดาวน์โหลดได้ที่หน้านี้หลังช่างภาพตรวจยอดเงิน';
   if (!cart.length) { $('co').close(); return; }
   renderPay(amt);
 }
@@ -863,15 +908,19 @@ async function renderPay(amt) {
   const img = document.createElement('img'); img.alt = 'QR ชำระเงิน';
   const info = document.createElement('div'); info.style.fontSize = '14px';
   wrap.append(head, img, info);
-  const payload = ppPayload(SALE.pp, amt);
+  let payload = ppPayload(SALE.pp, amt), fixed = !!payload;
   try {
-    if (payload) { await loadQrLib(); img.src = qrPng(payload, amt); }
-    else if (SALE.qr) { if (!qrImg) qrImg = await rpc('shop_qr', { p_slug: slug }); img.src = qrImg; }
+    if (!payload && SALE.qr) {
+      if (qrText === null) qrText = String(await rpc('shop_qr', { p_slug: slug }) || '');
+      const x = payWithAmount(qrText, amt);
+      if (x) { payload = x.q; fixed = x.fixed; }
+    }
+    if (payload) { await loadQrLib(); img.src = qrPng(payload, amt, fixed ? '' : 'สแกนจ่าย · กรอกยอดเอง'); }
   } catch (e) { img.removeAttribute('src'); }
   if (t !== payToken) return;
   if (!img.getAttribute('src')) img.remove();
   info.textContent = (SALE.acc ? 'ชื่อบัญชี ' + SALE.acc : '') + (SALE.pp ? (SALE.acc ? ' · ' : '') + 'พร้อมเพย์ ' + SALE.pp : '') +
-    (!payload ? ' · โอนยอด ' + baht(amt) : '');
+    (!fixed ? ' · โอนยอด ' + baht(amt) : '');
   const tips = document.createElement('div'); tips.className = 'notice'; tips.style.color = '#555';
   tips.textContent = 'จ่ายจากมือถือเครื่องนี้: กด “บันทึก QR” (หรือกดค้างที่รูป) → เปิดแอปธนาคาร → สแกน → เลือกรูปจากอัลบั้ม';
   const save = document.createElement('a'); save.className = 'btn'; save.textContent = '💾 บันทึก QR';
@@ -892,42 +941,75 @@ async function openCheckout() {
   $('co').scrollTop = 0;
 }
 function coStatus(m, bad) { const s = $('coStatus'); s.textContent = m || ''; s.classList.toggle('bad', !!bad); }
+function readQr(c) {
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const d = g.getImageData(0, 0, c.width, c.height);
+  const r = window.jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+  return r && r.data;
+}
+function setSlip(v) {
+  slip = v;
+  const info = $('coSlipInfo'), manual = !!(v && !v.ref);
+  $('coManualBox').classList.toggle('hidden', !manual);
+  info.classList.remove('bad');
+  if (!v) info.textContent = 'ระบบอ่านเฉพาะเลขอ้างอิงจาก QR บนสลิปในเครื่องของคุณ รูปสลิปไม่ถูกส่งขึ้นระบบ';
+  else if (v.ref) info.textContent = '✓ อ่านสลิปแล้ว: เลขอ้างอิง ' + v.ref + (v.bank ? ' · ' + (BANKS[v.bank] || 'ธนาคารรหัส ' + v.bank) : '') + ' (รูปสลิปไม่ถูกส่งขึ้นระบบ)';
+  else { info.textContent = v.why || 'อ่าน QR บนสลิปไม่ได้ กรอกรายละเอียดการโอนด้านล่างแทน'; info.classList.add('bad'); }
+}
 async function pickSlip() {
   const f = $('coSlip').files[0]; if (!f) return;
+  coStatus('กำลังอ่าน QR บนสลิป…');
+  let c = null;
   try {
-    const c = await toCanvas(f, 1400);
-    slipBlob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
-    c.width = c.height = 0;
-    if (!slipBlob) throw new Error('blob');
-    $('coSlipImg').src = URL.createObjectURL(slipBlob); $('coSlipImg').classList.remove('hidden');
+    c = await toCanvas(f, 1600);
+    const t = document.createElement('canvas'), s = Math.min(1, 160 / Math.max(c.width, c.height));
+    t.width = Math.round(c.width * s); t.height = Math.round(c.height * s);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    $('coSlipImg').src = t.toDataURL('image/jpeg', 0.7); $('coSlipImg').classList.remove('hidden');
     $('coSlipBtn').textContent = '📎 เปลี่ยนสลิป';
+    let data = null;
+    try {
+      await loadJsQr();
+      data = readQr(c);
+      if (!data && Math.max(c.width, c.height) > 900) {   // บางสลิปอ่านง่ายกว่าเมื่อย่อลง
+        const k = document.createElement('canvas'), z = 900 / Math.max(c.width, c.height);
+        k.width = Math.round(c.width * z); k.height = Math.round(c.height * z);
+        k.getContext('2d').drawImage(c, 0, 0, k.width, k.height);
+        data = readQr(k); k.width = k.height = 0;
+      }
+    } catch (e) { data = null; }
+    const r = data && slipRef(data);
+    setSlip(r || { why: data ? 'QR ในรูปนี้ไม่ใช่ QR ของสลิปโอนเงิน กรอกรายละเอียดการโอนด้านล่างแทน' : null });
     coStatus('');
-  } catch (e) { slipBlob = null; coStatus('เปิดรูปสลิปไม่ได้ ลองเลือกใหม่', true); }
+    if (!r) $('coManual').focus();
+  } catch (e) { setSlip(null); $('coSlipImg').classList.add('hidden'); coStatus('เปิดรูปสลิปไม่ได้ ลองเลือกใหม่', true); }
+  finally { if (c) c.width = c.height = 0; }
   $('coSlip').value = '';
 }
 const ORDER_ERR = { not_for_sale: 'งานนี้ปิดการขายแล้ว', bad_items: 'มีรูปในตะกร้าที่ถูกลบไปแล้ว รีเฟรชหน้าแล้วลองใหม่',
-  bad_buyer: 'กรอกชื่อและเบอร์โทรให้ครบ', too_many_orders: 'มีคำสั่งซื้อเข้ามามาก รอสักครู่แล้วลองใหม่', album_not_found: 'ไม่พบอัลบั้มนี้ หรือหมดอายุแล้ว' };
+  bad_buyer: 'กรอกชื่อและเบอร์โทรให้ครบ', too_many_orders: 'มีคำสั่งซื้อเข้ามามาก รอสักครู่แล้วลองใหม่', album_not_found: 'ไม่พบอัลบั้มนี้ หรือหมดอายุแล้ว',
+  slip_used: 'สลิปนี้ถูกใช้ส่งคำสั่งซื้อไปแล้ว ใช้สลิปของการโอนครั้งนี้', bad_slip: 'เลขอ้างอิงบนสลิปไม่ถูกต้อง ลองเลือกรูปสลิปใหม่',
+  slip_missing: 'เลือกรูปสลิป หรือกรอกเวลาโอน · ธนาคาร · เลขท้ายบัญชี (6 ตัวอักษรขึ้นไป)' };
 async function sendOrder() {
   const name = $('coName').value.trim(), contact = $('coContact').value.trim();
   if (!name) return coStatus('กรอกชื่อก่อน', true);
   if (contact.length < 3) return coStatus('กรอกเบอร์โทรหรือ LINE ID ไว้ติดต่อกลับ', true);
-  if (!slipBlob) return coStatus('แนบสลิปโอนเงินก่อนส่งคำสั่งซื้อ', true);
+  if (!slip) return coStatus('เลือกรูปสลิปโอนเงินก่อนส่งคำสั่งซื้อ', true);
+  const text = slip.ref ? null : $('coManual').value.trim();
+  if (!slip.ref && (!text || text.length < 6)) { $('coManual').focus(); return coStatus(ORDER_ERR.slip_missing, true); }
   const btn = $('coSend'); btn.disabled = true;
   coStatus('กำลังส่งคำสั่งซื้อ…');
   try {
     const n = cart.length, o = await rpc('order_create', { p_slug: slug, p_keys: cart, p_name: name, p_contact: contact });
-    const r = await fetch(SUPABASE_URL + '/storage/v1/object/kpc-slips/' + o.id + '.jpg', {
-      method: 'POST', body: slipBlob,
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'image/jpeg' } });
-    if (!r.ok && r.status !== 409) throw new Error('upload');
-    await rpc('order_submit', { p_token: o.token });
+    // ส่งแค่เลขอ้างอิง/ข้อความ ไม่ส่งรูปสลิป
+    await rpc('order_submit', { p_token: o.token, p_ref: slip.ref || null, p_bank: slip.bank || null, p_text: text });
     orders = [{ token: o.token, code: o.code }].concat(store(ORD_KEY) || []).slice(0, 20);
     store(ORD_KEY, orders);
     store(BUYER_KEY, { name, contact });
     const diff = Math.abs(o.amount - amountOf(n)) > 0.009 ? ' (ยอดที่ระบบคำนวณ ' + baht(o.amount) + ')' : '';
-    cart = []; slipBlob = null; $('coSlipImg').classList.add('hidden'); $('coSlipBtn').textContent = '📎 แนบสลิปโอนเงิน';
+    cart = []; setSlip(null); $('coManual').value = ''; $('coSlipImg').classList.add('hidden'); $('coSlipBtn').textContent = '📎 เลือกรูปสลิปโอนเงิน';
     $('co').close(); updateCart();
-    orderMsg = '✅ ส่งคำสั่งซื้อ #' + o.code + ' แล้ว' + diff + ' · รอช่างภาพตรวจสลิป แล้วกลับมาดาวน์โหลดที่หน้านี้ได้เลย (เปิดลิงก์เดิมด้วยเครื่องนี้)';
+    orderMsg = '✅ ส่งคำสั่งซื้อ #' + o.code + ' แล้ว' + diff + ' · รอช่างภาพตรวจยอดเงิน แล้วกลับมาดาวน์โหลดที่หน้านี้ได้เลย (เปิดลิงก์เดิมด้วยเครื่องนี้)';
     await refreshOrders();
     $('orders').scrollIntoView({ block: 'start', behavior: 'smooth' });
   } catch (e) {
@@ -936,7 +1018,7 @@ async function sendOrder() {
 }
 
 // คำสั่งซื้อที่เคยส่งจากเครื่องนี้ · อนุมัติแล้ว → รูปนั้นได้ Drive id (ดูเต็ม/ดาวน์โหลดได้)
-const ST = { pending: '⏳ รอตรวจสลิป', approved: '✅ อนุมัติแล้ว', rejected: '❌ ไม่อนุมัติ' };
+const ST = { pending: '⏳ รอตรวจยอดเงิน', approved: '✅ อนุมัติแล้ว', rejected: '❌ ไม่อนุมัติ' };
 async function refreshOrders() {
   clearTimeout(ordTimer);
   const saved = (store(ORD_KEY) || []).filter(o => o && typeof o.token === 'string').slice(0, 20);
@@ -976,7 +1058,7 @@ $('coSlipBtn').onclick = () => $('coSlip').click();
 $('coSlip').onchange = pickSlip;
 $('coSend').onclick = sendOrder;
 $('lbCart').onclick = () => { const p = view[cur]; if (p) toggleCart(p.k); };
-$('addAll').onclick = () => { for (const p of view) if (!p.d && !cart.includes(p.k)) cart.push(p.k); updateCart(); };
+$('addAll').onclick = () => { for (const p of view) if (buyable(p) && !cart.includes(p.k)) cart.push(p.k); updateCart(); };
 
 // ---------- ดูรูปใหญ่ ----------
 function openPhoto(i) {
